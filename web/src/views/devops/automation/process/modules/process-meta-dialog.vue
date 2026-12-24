@@ -12,24 +12,6 @@
       <ElFormItem :label="$t('dev.process.code')" required>
         <ElInput v-model="form.code" maxlength="64" show-word-limit :disabled="submitting" />
       </ElFormItem>
-      <ElFormItem :label="$t('dev.process.remark')">
-        <ElInput
-          v-model="form.remark"
-          type="textarea"
-          :rows="3"
-          maxlength="500"
-          show-word-limit
-          :disabled="submitting"
-        />
-      </ElFormItem>
-      <ElFormItem :label="$t('dev.process.cronEnabled')">
-        <ElSwitch
-          v-model="form.cronEnabled"
-          :disabled="submitting"
-          :active-value="true"
-          :inactive-value="false"
-        />
-      </ElFormItem>
       <ElFormItem :label="$t('dev.process.tags')">
         <div class="flex w-full max-w-full flex-col gap-2">
           <div v-if="orphanTags.length" class="flex flex-wrap gap-1">
@@ -59,6 +41,14 @@
             />
           </ElSelect>
         </div>
+      </ElFormItem>
+      <ElFormItem :label="$t('dev.process.cronEnabled')">
+        <ElSwitch
+          v-model="form.cronEnabled"
+          :disabled="submitting"
+          :active-value="true"
+          :inactive-value="false"
+        />
       </ElFormItem>
       <ElFormItem
         v-if="form.cronEnabled"
@@ -96,6 +86,16 @@
             {{ cronExprHint }}
           </p>
         </div>
+      </ElFormItem>
+      <ElFormItem :label="$t('dev.process.remark')">
+        <ElInput
+          v-model="form.remark"
+          type="textarea"
+          :rows="3"
+          maxlength="500"
+          show-word-limit
+          :disabled="submitting"
+        />
       </ElFormItem>
     </ElForm>
     <template #footer>

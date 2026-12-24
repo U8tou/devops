@@ -3,33 +3,30 @@ package sysauth
 import (
 	"context"
 	"fmt"
-	"pkg/auth"
 	"pkg/conf"
+	"pkg/errs"
 	"pkg/tools/datacv"
 	"system/model"
 
 	sysuser "system/impl/sys_user"
 )
 
-// Info 登录信息
+// Info 每次刷新页面都重新读取用户角色和权限，不复用上一次登录的授权结果。
 func (_ *SysAuthImpl) Info(ctx context.Context, loginId string) (*model.InfoResp, error) {
-	// 从 DB 获取完整用户信息
-	userImpl := sysuser.Impl()
-	user, err := userImpl.Get(ctx, loginId)
+	user, err := sysuser.Impl().Get(ctx, loginId)
 	if err != nil {
 		return nil, fmt.Errorf("sys_user.Get(ctx, %s): %w", loginId, err)
 	}
-	if user == nil {
+	if user == nil || user.Id == 0 {
 		return nil, fmt.Errorf("sys_user.Get(ctx, %s): user not found", loginId)
 	}
-
-	menus, err := auth.GetMenu(ctx, loginId)
-	if err != nil {
-		return nil, fmt.Errorf("auth.GetMenu(ctx, loginId): %w", err)
+	if user.Status != 1 {
+		return nil, errs.ERR_SYS_405
 	}
-	permis, err := auth.GetPermis(ctx, loginId)
+
+	menus, permis, err := syncUserSession(ctx, user, datacv.StrSliceToInt64Slice(user.Roles))
 	if err != nil {
-		return nil, fmt.Errorf("auth.GetPermis(ctx, loginId): %w", err)
+		return nil, err
 	}
 	avatar := conf.FileUrl(user.Avatar)
 

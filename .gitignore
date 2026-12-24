@@ -4,6 +4,10 @@ __debug_*
 **/uploads/**
 **/logs/**
 **/pkg/gen/temp/**
+admin/cmd/setting-**.yaml
+
+bin/
+web/
 
 dist/
 backup/

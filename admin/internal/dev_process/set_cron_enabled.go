@@ -9,7 +9,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 type SetCronEnabledReq struct {
@@ -21,9 +21,9 @@ type SetCronEnabledResp struct {
 	Affect string `json:"affect"`
 }
 
-func SetCronEnabled(c *fiber.Ctx) error {
+func SetCronEnabled(c *echo.Context) error {
 	var rq SetCronEnabledReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
@@ -34,7 +34,7 @@ func SetCronEnabled(c *fiber.Ctx) error {
 		return err
 	}
 	impl := devimpl.Impl()
-	existing, err := impl.Get(c.Context(), rq.Id)
+	existing, err := impl.Get(c.Request().Context(), rq.Id)
 	if err != nil {
 		return err
 	}
@@ -49,7 +49,7 @@ func SetCronEnabled(c *fiber.Ctx) error {
 		en = 1
 	}
 	id := datacv.StrToInt(rq.Id)
-	affect, err := impl.SetCronEnabled(c.Context(), id, en, loginId)
+	affect, err := impl.SetCronEnabled(c.Request().Context(), id, en, loginId)
 	if err != nil {
 		return err
 	}

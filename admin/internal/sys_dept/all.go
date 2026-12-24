@@ -6,7 +6,7 @@ import (
 	sysdept "system/impl/sys_dept"
 	"system/model"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 /**
@@ -23,12 +23,12 @@ Time:  2025-04-29 10:48:59
 // @Success		200	{object}	r.MyResp{data=ListResp}	"Success"
 // @Failure		500	{object}	r.MyResp					"Failure"
 // @Router			/sys_dept/all [get]
-func All(c *fiber.Ctx) error {
+func All(c *echo.Context) error {
 	// 处理
 	var args model.SysDeptDto
 	// args.Status = 1
 	var iSysDeptImpl = sysdept.Impl()
-	_, rows, err := iSysDeptImpl.List(c.Context(), &args)
+	_, rows, err := iSysDeptImpl.List(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

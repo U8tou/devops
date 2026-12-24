@@ -84,7 +84,7 @@ export function useLayoutHeight(options: LayoutHeightOptions = {}) {
  * ```
  */
 export function useAutoLayoutHeight(
-  headerIds: string[] = ['app-header', 'app-content-header'],
+  headerIds: string[] = ['app-header', 'app-content-header', 'app-worktabs'],
   options: LayoutHeightOptions = {}
 ) {
   const { extraSpacing = 15, updateCssVar = true, cssVarName = '--art-full-height' } = options
@@ -92,14 +92,17 @@ export function useAutoLayoutHeight(
   // 创建元素引用
   const headerRef = ref<HTMLElement>()
   const contentHeaderRef = ref<HTMLElement>()
+  const worktabsRef = ref<HTMLElement>()
 
   // 使用 VueUse 自动监听元素尺寸变化
   const { height: headerHeight } = useElementSize(headerRef)
   const { height: contentHeaderHeight } = useElementSize(contentHeaderRef)
+  const { height: worktabsHeight } = useElementSize(worktabsRef)
 
   // 计算容器最小高度（响应式）
   const containerMinHeight = computed(() => {
-    const totalHeight = headerHeight.value + contentHeaderHeight.value + extraSpacing
+    const totalHeight =
+      headerHeight.value + contentHeaderHeight.value + worktabsHeight.value + extraSpacing
     return `calc(100vh - ${totalHeight}px)`
   })
 
@@ -122,6 +125,9 @@ export function useAutoLayoutHeight(
       requestAnimationFrame(() => {
         const header = document.getElementById(headerIds[0])
         const contentHeader = document.getElementById(headerIds[1])
+        if (headerIds[2]) {
+          worktabsRef.value = document.getElementById(headerIds[2]) ?? undefined
+        }
 
         if (header) {
           headerRef.value = header

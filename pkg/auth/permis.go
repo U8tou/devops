@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"fmt"
-	"time"
 )
 
 // 設置權限 (覆盖设置，先删除旧权限再添加新权限；Redis 下设置 TTL 与 Session 一致)
@@ -14,7 +13,7 @@ func (m *AuthOpt) SetPermis(ctx context.Context, loginId string, ps []string) er
 		pipe.Del(ctx, key)
 		if len(ps) > 0 {
 			pipe.SAdd(ctx, key, convertToAny(ps)...)
-			ttl := time.Duration(m.refTokenTtl) * time.Second
+			ttl := m.sessionTTL()
 			if ttl > 0 {
 				pipe.Expire(ctx, key, ttl)
 			}
@@ -22,7 +21,7 @@ func (m *AuthOpt) SetPermis(ctx context.Context, loginId string, ps []string) er
 		_, err := pipe.Exec(ctx)
 		return err
 	}
-	m.cac.SetDefault(key, ps)
+	m.cac.Set(key, ps, m.sessionTTL())
 	return nil
 }
 
@@ -39,7 +38,7 @@ func (m *AuthOpt) AddPermis(ctx context.Context, loginId string, ps []string) er
 		existList := existing.([]string)
 		ps = append(existList, ps...)
 	}
-	m.cac.SetDefault(key, ps)
+	m.cac.Set(key, ps, m.sessionTTL())
 	return nil
 }
 
@@ -66,7 +65,7 @@ func (m *AuthOpt) DelPermis(ctx context.Context, loginId string, ps []string) er
 			newList = append(newList, p)
 		}
 	}
-	m.cac.SetDefault(key, newList)
+	m.cac.Set(key, newList, m.sessionTTL())
 	return nil
 }
 

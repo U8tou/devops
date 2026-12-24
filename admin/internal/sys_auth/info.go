@@ -7,7 +7,7 @@ import (
 	"strconv"
 	sysauth "system/impl/sys_auth"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统认证_登入信息
@@ -19,7 +19,7 @@ import (
 // @Success		200	{object}	r.MyResp{data=InfoResp}	"Success"
 // @Failure		500	{object}	r.MyResp				"Failure"
 // @Router			/sys_auth/info [get]
-func Info(c *fiber.Ctx) error {
+func Info(c *echo.Context) error {
 	// 请求
 	loginId, err := constx.GetLoginId(c)
 	if err != nil {
@@ -27,7 +27,7 @@ func Info(c *fiber.Ctx) error {
 	}
 	// 处理
 	sysAuthImpl := sysauth.Impl()
-	loginInfo, err := sysAuthImpl.Info(c.Context(), datacv.IntToStr(loginId))
+	loginInfo, err := sysAuthImpl.Info(c.Request().Context(), datacv.IntToStr(loginId))
 	if err != nil {
 		return err
 	}

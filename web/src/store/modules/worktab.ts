@@ -39,8 +39,7 @@
  */
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { router } from '@/router'
-import { LocationQueryRaw, Router } from 'vue-router'
+import { useRouter, type LocationQueryRaw, type Router } from 'vue-router'
 import { WorkTab } from '@/types'
 import { useCommon } from '@/hooks/core/useCommon'
 
@@ -56,6 +55,8 @@ interface WorktabState {
 export const useWorktabStore = defineStore(
   'worktabStore',
   () => {
+    const router = useRouter()
+
     // 状态定义
     const current = ref<Partial<WorkTab>>({})
     const opened = ref<WorkTab[]>([])
@@ -446,7 +447,7 @@ export const useWorktabStore = defineStore(
                 path: tab.path,
                 query: (tab.query as LocationQueryRaw) || undefined
               })
-              return resolved.matched.length > 0
+              return resolved.matched.length > 0 && resolved.name !== 'Exception404'
             }
             return false
           } catch {

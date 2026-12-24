@@ -24,6 +24,39 @@
   }
 }
 
+.auth-right-wrap .el-input__prefix,
+.auth-right-wrap .el-select__prefix {
+  font-size: 16px;
+  color: var(--el-text-color-secondary);
+}
+
+.auth-right-wrap .el-input__wrapper.is-focus .el-input__prefix,
+.auth-right-wrap .el-select__wrapper.is-focused .el-select__prefix {
+  color: var(--el-color-primary);
+}
+
+.auth-page--verification:not(.auth-page--drawer) .auth-right-wrap {
+  height: min(100%, 720px);
+  overflow-y: auto;
+}
+
+/* 首页登录、注册和忘记密码共用同一个抽屉 */
+.auth-page--drawer {
+  @apply block w-full h-auto min-h-full;
+
+  .auth-right-wrap {
+    @apply relative inset-auto w-full h-auto min-h-full py-[22px] px-7 m-0 overflow-visible animate-none;
+  }
+
+  .form {
+    @apply h-auto pt-[30px] pb-6;
+  }
+
+  .title {
+    @apply pt-0;
+  }
+}
+
 /* 滑入动画 */
 @keyframes slideInRight {
   from {

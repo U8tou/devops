@@ -10,12 +10,12 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
-func Edit(c *fiber.Ctx) error {
+func Edit(c *echo.Context) error {
 	var rq EditReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
@@ -26,7 +26,7 @@ func Edit(c *fiber.Ctx) error {
 		return err
 	}
 	impl := devimpl.Impl()
-	existing, err := impl.Get(c.Context(), rq.Id)
+	existing, err := impl.Get(c.Request().Context(), rq.Id)
 	if err != nil {
 		return err
 	}
@@ -44,7 +44,7 @@ func Edit(c *fiber.Ctx) error {
 	args.CronExpr = rq.CronExpr
 	args.UpdateBy = loginId
 	args.TagIds = rq.TagIds
-	affect, err := impl.Edit(c.Context(), &args)
+	affect, err := impl.Edit(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

@@ -10,7 +10,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统用户_删除
@@ -23,10 +23,10 @@ import (
 // @Success		200	{object}	r.MyResp{data=DelResp}	"Success"
 // @Failure		500	{object}	r.MyResp					"Failure"
 // @Router			/sys_user/del [delete]
-func Del(c *fiber.Ctx) error {
+func Del(c *echo.Context) error {
 	// 请求
 	var rq DelReq
-	err := c.BodyParser(&rq)
+	err := c.Bind(&rq)
 	if err != nil {
 		return err
 	}
@@ -41,7 +41,7 @@ func Del(c *fiber.Ctx) error {
 	var iSysUserImpl = sysuser.Impl()
 	if !isRoot {
 		for _, idStr := range rq.Ids {
-			row, gerr := iSysUserImpl.Get(c.Context(), idStr)
+			row, gerr := iSysUserImpl.Get(c.Request().Context(), idStr)
 			if gerr != nil {
 				return gerr
 			}
@@ -57,7 +57,7 @@ func Del(c *fiber.Ctx) error {
 		}
 	}
 	// 处理
-	affect, err := iSysUserImpl.Del(c.Context(), datacv.StrSliceToInt64Slice(rq.Ids))
+	affect, err := iSysUserImpl.Del(c.Request().Context(), datacv.StrSliceToInt64Slice(rq.Ids))
 	if err != nil {
 		return err
 	}

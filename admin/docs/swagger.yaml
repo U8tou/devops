@@ -4,15 +4,20 @@ definitions:
     description: 统一响应结构
     properties:
       code:
-        description: 状态码
         type: integer
-      data:
-        description: 数据
+      data: {}
       msg:
-        description: 消息
         type: string
       timestamp:
-        description: 时间戳
+        type: string
+    type: object
+  sysauth.CaptchaResp:
+    properties:
+      codeId:
+        type: string
+      enabled:
+        type: boolean
+      image:
         type: string
     type: object
   sysauth.ChangePasswordReq:
@@ -187,12 +192,51 @@ definitions:
     required:
     - refreshToken
     type: object
+  sysauth.RefreshTokenResp:
+    properties:
+      buttons:
+        items:
+          type: string
+        type: array
+      menus:
+        items:
+          type: string
+        type: array
+      refreshToken:
+        type: string
+      roles:
+        items:
+          type: string
+        type: array
+      token:
+        type: string
+      userType:
+        type: string
+    type: object
   sysauth.RegisterReq:
     properties:
+      code:
+        description: 启用认证通知时必填
+        type: string
+      email:
+        description: 用户邮箱
+        format: email
+        maxLength: 50
+        type: string
       password:
         description: 密码
         maxLength: 20
         minLength: 6
+        type: string
+      phone:
+        description: 不含区号的手机号
+        maxLength: 14
+        minLength: 4
+        type: string
+      phoneArea:
+        default: "+86"
+        description: 电话区号，默认 +86
+        maxLength: 5
         type: string
       userName:
         description: 用户名
@@ -200,7 +244,9 @@ definitions:
         minLength: 3
         type: string
     required:
+    - email
     - password
+    - phone
     - userName
     type: object
   sysauth.RegisterResp:
@@ -209,10 +255,49 @@ definitions:
         description: 注册成功的用户名
         type: string
     type: object
+  sysauth.ResetPasswordReq:
+    properties:
+      code:
+        type: string
+      newPassword:
+        maxLength: 20
+        minLength: 6
+        type: string
+      userName:
+        maxLength: 30
+        type: string
+    required:
+    - code
+    - newPassword
+    - userName
+    type: object
+  sysauth.SendCodeReq:
+    properties:
+      contact:
+        description: 仅注册时必填，找回密码时由后端读取绑定的邮箱或手机号
+        maxLength: 50
+        type: string
+      purpose:
+        enum:
+        - register
+        - reset
+        type: string
+      userName:
+        maxLength: 30
+        type: string
+    required:
+    - purpose
+    - userName
+    type: object
+  sysauth.SendCodeResp:
+    properties:
+      maskedRecipient:
+        type: string
+    type: object
   sysauth.UpdateProfileReq:
     properties:
       address:
-        description: 联系地址
+        description: 省略时保留原地址，传空字符串时清空
         maxLength: 255
         type: string
       email:
@@ -244,6 +329,28 @@ definitions:
       avatar:
         description: 头像地址（相对路径或完整 URL）
         type: string
+    type: object
+  sysauth.VerificationResp:
+    properties:
+      allowRegister:
+        description: 是否允许用户自助注册
+        type: boolean
+      cooldown:
+        description: 再次获取验证码等待秒数
+        type: integer
+      notify:
+        enum:
+        - none
+        - email
+        - sms
+        type: string
+    type: object
+  sysconf.EditReq:
+    properties:
+      allowRegister:
+        type: boolean
+    required:
+    - allowRegister
     type: object
   sysdept.AddReq:
     properties:
@@ -847,6 +954,7 @@ definitions:
         type: string
       email:
         description: 用户邮箱
+        format: email
         maxLength: 50
         type: string
       nickName:
@@ -859,7 +967,7 @@ definitions:
         minLength: 6
         type: string
       phone:
-        description: 电话号码
+        description: 手机号
         maxLength: 20
         type: string
       phoneArea:
@@ -872,7 +980,7 @@ definitions:
         maxLength: 500
         type: string
       sex:
-        default: 1
+        default: 3
         description: 用户性别:1_男,2_女,3_未知
         enum:
         - 1
@@ -891,25 +999,13 @@ definitions:
         description: 用户账号
         maxLength: 30
         type: string
-      userType:
-        default: "00"
-        description: 用户类型:00_系统用户
-        enum:
-        - "00"
-        maxLength: 2
-        type: string
     required:
-    - address
     - email
     - nickName
     - password
     - phone
-    - phoneArea
-    - remark
-    - sex
     - status
     - userName
-    - userType
     type: object
   sysuser.AddResp:
     properties:
@@ -1005,11 +1101,8 @@ definitions:
         description: 头像
         maxLength: 100
         type: string
-      deleteTime:
-        description: 删除时间
-        type: string
       email:
-        description: 用户邮箱
+        description: 用户邮箱（选填）
         maxLength: 50
         type: string
       id:
@@ -1025,7 +1118,7 @@ definitions:
         minLength: 6
         type: string
       phone:
-        description: 电话号码
+        description: 电话号码（选填）
         maxLength: 20
         type: string
       phoneArea:
@@ -1038,8 +1131,7 @@ definitions:
         maxLength: 500
         type: string
       sex:
-        default: 1
-        description: 用户性别:1_男,2_女,3_未知
+        description: 用户性别:1_男,2_女,3_未知，未传时保留原值，未设置时为未知
         enum:
         - 1
         - 2
@@ -1057,25 +1149,11 @@ definitions:
         description: 用户账号
         maxLength: 30
         type: string
-      userType:
-        default: "00"
-        description: 用户类型:00_系统用户
-        enum:
-        - "00"
-        maxLength: 2
-        type: string
     required:
-    - address
-    - email
     - id
     - nickName
-    - phone
-    - phoneArea
-    - remark
-    - sex
     - status
     - userName
-    - userType
     type: object
   sysuser.EditResp:
     properties:
@@ -1358,30 +1436,6 @@ info:
   title: Swagger Example API
   version: "1.0"
 paths:
-  /common/get_file/{dir}/{obj}:
-    get:
-      description: 获取文件（仅允许访问配置的 Local 目录下白名单子目录，防御路径穿越与目录枚举）
-      parameters:
-      - description: 文件夹
-        in: path
-        name: dir
-        required: true
-        type: string
-      - description: 文件名
-        in: path
-        name: obj
-        required: true
-        type: string
-      produces:
-      - application/octet-stream
-      responses:
-        "200":
-          description: 文件内容
-          schema:
-            type: file
-      summary: 公共接口_获取文件
-      tags:
-      - SysCommonApi
   /sys_auth/avatar:
     post:
       consumes:
@@ -1412,6 +1466,28 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 系统认证_上传个人头像
+      tags:
+      - SysAuthApi
+  /sys_auth/captcha:
+    get:
+      description: 获取登录图形验证码
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            allOf:
+            - $ref: '#/definitions/resp.MyResp'
+            - properties:
+                data:
+                  $ref: '#/definitions/sysauth.CaptchaResp'
+              type: object
+        "500":
+          description: Failure
+          schema:
+            $ref: '#/definitions/resp.MyResp'
+      summary: 系统认证_验证码
       tags:
       - SysAuthApi
   /sys_auth/change_password:
@@ -1544,7 +1620,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: 使用 RefreshToken 换取新的 AccessToken
+      description: 使用 RefreshToken 换取新的 AccessToken，同时同步用户角色、菜单和按钮权限
       parameters:
       - description: Request Parameters
         in: body
@@ -1562,7 +1638,7 @@ paths:
             - $ref: '#/definitions/resp.MyResp'
             - properties:
                 data:
-                  $ref: '#/definitions/sysauth.LoginResp'
+                  $ref: '#/definitions/sysauth.RefreshTokenResp'
               type: object
         "500":
           description: Failure
@@ -1587,7 +1663,7 @@ paths:
       - application/json
       responses:
         "200":
-          description: Success
+          description: OK
           schema:
             allOf:
             - $ref: '#/definitions/resp.MyResp'
@@ -1595,13 +1671,122 @@ paths:
                 data:
                   $ref: '#/definitions/sysauth.RegisterResp'
               type: object
-        "500":
-          description: Failure
-          schema:
-            $ref: '#/definitions/resp.MyResp'
       summary: 系统认证_注册
       tags:
       - SysAuthApi
+  /sys_auth/reset_password:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 账号、验证码和新密码
+        in: body
+        name: args
+        required: true
+        schema:
+          $ref: '#/definitions/sysauth.ResetPasswordReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/resp.MyResp'
+      summary: 通过已绑定的邮箱或手机号重置密码
+      tags:
+      - SysAuthApi
+  /sys_auth/send_code:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 验证码用途、账号，注册时还需提供邮箱或手机号
+        in: body
+        name: args
+        required: true
+        schema:
+          $ref: '#/definitions/sysauth.SendCodeReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/resp.MyResp'
+            - properties:
+                data:
+                  $ref: '#/definitions/sysauth.SendCodeResp'
+              type: object
+      summary: 获取注册或重置密码验证码
+      tags:
+      - SysAuthApi
+  /sys_auth/verification:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/resp.MyResp'
+            - properties:
+                data:
+                  $ref: '#/definitions/sysauth.VerificationResp'
+              type: object
+      summary: 认证通知方式和注册开关
+      tags:
+      - SysAuthApi
+  /sys_common/get_file/{dir}/{obj}:
+    get:
+      description: 获取文件
+      parameters:
+      - description: 文件夹
+        in: path
+        name: dir
+        required: true
+        type: string
+      - description: 文件名
+        in: path
+        name: obj
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: 文件内容
+          schema:
+            type: file
+      security:
+      - ApiKeyAuth: []
+      summary: 公共接口_获取文件
+      tags:
+      - SysCommonApi
+  /sys_conf/edit:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 是否允许用户注册
+        in: body
+        name: args
+        required: true
+        schema:
+          $ref: '#/definitions/sysconf.EditReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/resp.MyResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 保存系统动态配置
+      tags:
+      - SysConfApi
   /sys_dept/add:
     post:
       consumes:
@@ -1842,31 +2027,6 @@ paths:
       summary: 系统部门表_分页
       tags:
       - SysDeptApi
-  /sys_im/chat:
-    get:
-      consumes:
-      - application/json
-      description: 建立 IM 聊天室 WebSocket 连接。可选传 token 鉴权：有 token 且有效则显示登录用户昵称和头像，无 token
-        为游客。nickName 为纯昵称如 小王、游客；会话唯一性由 loginId、connId 区分。连接后通过 JSON 消息交互：<br/>客户端→服务端：join(roomId)、leave(roomId)、message(roomId,content)；<br/>服务端→客户端：message、joined、left、error、online(成员上线广播)、offline(成员下线广播)
-      parameters:
-      - description: 鉴权 token（可选），有则显示用户昵称，无则为游客
-        in: query
-        name: token
-        type: string
-      produces:
-      - application/json
-      responses:
-        "101":
-          description: Switching Protocols，升级为 WebSocket
-          schema:
-            type: string
-        "400":
-          description: 非 WebSocket 升级请求
-          schema:
-            type: string
-      summary: IM 聊天室 WebSocket
-      tags:
-      - SysImApi
   /sys_menu/all:
     get:
       consumes:
@@ -2461,27 +2621,6 @@ paths:
       summary: 系统角色_分页
       tags:
       - SysRoleApi
-  /sys_sse:
-    get:
-      consumes:
-      - application/json
-      description: 建立 Server-Sent Events 连接。connId 由后端用分布式 ID 生成，前端无需传；传 token 鉴权：有
-        token 且有效则为登录用户，sseId=loginId_connId，可被 SendToUser 定向通知；无 token 或无效为游客，sseId=guest_connId，仅能接收广播。
-      parameters:
-      - description: 鉴权 token（可选，也可放 Authorization 头）
-        in: query
-        name: token
-        type: string
-      produces:
-      - text/event-stream
-      responses:
-        "200":
-          description: text/event-stream 流式响应，含 heartbeat 保活
-          schema:
-            type: string
-      summary: SSE 长连接
-      tags:
-      - SysSseApi
   /sys_user/add:
     post:
       consumes:
@@ -2743,6 +2882,11 @@ paths:
         maxLength: 20
         name: phone
         type: string
+      - description: 电话区号
+        in: query
+        maxLength: 10
+        name: phoneArea
+        type: string
       - default: 1
         description: 用户性别:1_男,2_女,3_未知
         enum:
@@ -2894,6 +3038,11 @@ paths:
         maxLength: 20
         name: phone
         type: string
+      - description: 电话区号
+        in: query
+        maxLength: 10
+        name: phoneArea
+        type: string
       - default: 1
         description: 用户性别:1_男,2_女,3_未知
         enum:
@@ -3001,32 +3150,6 @@ paths:
       summary: 用户导入模板下载
       tags:
       - SysUserApi
-  /sys_websocket:
-    get:
-      consumes:
-      - application/json
-      description: 建立 WebSocket 连接，支持服务端推送与客户端上报；需传 uuid 标识连接，通过 syswebsocket.SendMsg(uuid,
-        tag, msg) 推送；客户端可发送文本/二进制，服务端会 echo 文本消息
-      parameters:
-      - description: 连接标识，用于后续 SendMsg 定向推送
-        in: query
-        name: uuid
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "101":
-          description: Switching Protocols，升级为 WebSocket
-          schema:
-            type: string
-        "400":
-          description: uuid 为空或非 WebSocket 升级请求
-          schema:
-            type: string
-      summary: WebSocket 全双工连接
-      tags:
-      - SysWebSocketApi
 securityDefinitions:
   ApiKeyAuth:
     in: header

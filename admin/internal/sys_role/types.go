@@ -6,12 +6,12 @@ Time:  2025-01-29
 */
 
 type ListReq struct {
-	Current int    `json:"current" default:"1" validate:"required,min=1,max=999999"` // 页码
-	Size    int    `json:"size" default:"20" validate:"required,min=1,max=999999"`   // 页长
-	Id      string `json:"id" validate:"omitempty"`                                  // 角色ID
-	Name    string `json:"name" validate:"omitempty,max=30"`                         // 角色名称
-	Role    string `json:"role" validate:"omitempty,max=30"`                         // 角色标识
-	Status  int8   `json:"status" validate:"omitempty,oneof=1 2"`                    // 状态:1_正常,2_停用
+	Current int    `query:"current" default:"1" validate:"required,min=1,max=999999"` // 页码
+	Size    int    `query:"size" default:"20" validate:"required,min=1,max=999999"`   // 页长
+	Id      string `query:"id" validate:"omitempty"`                                  // 角色ID
+	Name    string `query:"name" validate:"omitempty,max=30"`                         // 角色名称
+	Role    string `query:"role" validate:"omitempty,max=30"`                         // 角色标识
+	Status  int8   `query:"status" validate:"omitempty,oneof=1 2"`                    // 状态:1_正常,2_停用
 }
 type ListResp struct {
 	Total string     `json:"total"`
@@ -31,7 +31,7 @@ type ListBody struct {
 }
 
 type GetReq struct {
-	Id string `json:"id" validate:"required"`
+	Id string `query:"id" validate:"required"`
 }
 type GetResp struct {
 	Id          string   `json:"id"`          // 角色ID

@@ -29,14 +29,15 @@
   const menuThemeList = AppConfig.themeList
   const settingStore = useSettingStore()
   const { menuThemeType, menuType, isDark } = storeToRefs(settingStore)
-  const isTopMenu = computed(() => menuType.value === MenuTypeEnum.TOP)
   const isDualMenu = computed(() => menuType.value === MenuTypeEnum.DUAL_MENU)
 
-  const disabled = computed(() => isTopMenu.value || isDualMenu.value || isDark.value)
+  // 顶部菜单也支持设计和亮色风格。暗色风格由顶部菜单组件自动回退为亮色表现，
+  // 避免深色菜单背景破坏顶部栏的整体布局。
+  const disabled = computed(() => isDualMenu.value || isDark.value)
 
   // 菜单样式切换
   const switchMenuStyles = (theme: MenuThemeEnum) => {
-    if (isDualMenu.value || isTopMenu.value || isDark.value) {
+    if (isDualMenu.value || isDark.value) {
       return
     }
     settingStore.switchMenuStyles(theme)

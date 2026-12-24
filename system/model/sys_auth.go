@@ -12,6 +12,15 @@ type LoginResp struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
+// RefreshTokenResp 返回续签时同步的权限，便于前端在重试请求前更新。
+type RefreshTokenResp struct {
+	LoginResp
+	UserType string   `json:"userType"`
+	Roles    []string `json:"roles"`
+	Menus    []string `json:"menus"`
+	Buttons  []string `json:"buttons"`
+}
+
 // InfoResp 用户信息响应
 type InfoResp struct {
 	UserId     int64    `json:"userId" validate:"required,numeric"`                       // 用户ID
@@ -23,7 +32,7 @@ type InfoResp struct {
 	Phone      string   `json:"phone" validate:"required,max=20"`                         // 电话号码
 	Sex        int8     `json:"sex" default:"1" validate:"required,oneof=1 2 3"`          // 用户性别:1_男,2_女,3_未知
 	Avatar     string   `json:"avatar" validate:"required,max=100"`                       // 头像
-	Status     int8     `json:"status" default:"1" validate:"required,max=1,oneof=1 2"`   // 状态:1_正常,2_停用
+	Status     int8     `json:"status" default:"1" validate:"required,max=1,oneof=1 2"`    // 状态:1_正常,2_停用
 	Address    string   `json:"address" validate:"required,max=255"`                      // 联系地址
 	Remark     string   `json:"remark" validate:"required,max=500"`                       // 备注
 	CreateTime string   `json:"createTime" validate:"required"`                           // 创建时间

@@ -40,6 +40,15 @@ func (m *SysUserImpl) List(ctx context.Context, args *model.SysUserDto) (int64, 
 	if args.Phone != "" {
 		query.And("phone LIKE ?", "%"+args.Phone+"%")
 	}
+	if area := strings.TrimPrefix(strings.TrimSpace(args.PhoneArea), "+"); area != "" {
+		// 兼容旧数据中的纯数字区号，空区号与列表展示一致，按 +86 处理。
+		query.And("phone <> ''")
+		if area == "86" {
+			query.And("phone_area IN (?, ?, '')", "+86", "86")
+		} else {
+			query.And("phone_area IN (?, ?)", "+"+area, area)
+		}
+	}
 	if args.Sex != 0 {
 		query.And("sex = ?", args.Sex)
 	}

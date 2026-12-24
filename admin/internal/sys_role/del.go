@@ -7,7 +7,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统角色_删除
@@ -20,10 +20,10 @@ import (
 // @Success		200		{object}	r.MyResp{data=DelResp}	"Success"
 // @Failure		500		{object}	r.MyResp					"Failure"
 // @Router			/sys_role/del [delete]
-func Del(c *fiber.Ctx) error {
+func Del(c *echo.Context) error {
 	// 请求
 	var rq DelReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	err := validator.Struct(rq)
@@ -32,7 +32,7 @@ func Del(c *fiber.Ctx) error {
 	}
 	// 处理
 	var iSysRoleImpl = sysrole.Impl()
-	affect, err := iSysRoleImpl.Del(c.Context(), datacv.StrSliceToInt64Slice(rq.Ids))
+	affect, err := iSysRoleImpl.Del(c.Request().Context(), datacv.StrSliceToInt64Slice(rq.Ids))
 	if err != nil {
 		return err
 	}

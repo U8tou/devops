@@ -14,8 +14,12 @@
  * @module utils/navigation/jump
  * @author Art Design Pro Team
  */
-import { AppRouteRecord } from '@/types/router'
-import { router } from '@/router'
+import type { AppRouteRecord } from '@/types/router'
+import type { Router } from 'vue-router'
+
+// 外链由点击事件打开，其他菜单项交给应用路由处理。
+export const getMenuExternalLink = (item: AppRouteRecord) =>
+  item.meta.isIframe ? undefined : item.meta.link
 
 // 打开外部链接
 export const openExternalLink = (link: string) => {
@@ -24,14 +28,15 @@ export const openExternalLink = (link: string) => {
 
 /**
  * 菜单跳转
+ * @param router 与当前菜单和 RouterView 共享的应用路由
  * @param item 菜单项
  * @param jumpToFirst 是否跳转到第一个子菜单
  * @returns
  */
-export const handleMenuJump = (item: AppRouteRecord, jumpToFirst: boolean = false) => {
+export const handleMenuJump = (router: Router, item: AppRouteRecord, jumpToFirst = false) => {
   // 处理外部链接
-  const { link, isIframe } = item.meta
-  if (link && !isIframe) {
+  const link = getMenuExternalLink(item)
+  if (link) {
     return openExternalLink(link)
   }
 
@@ -53,10 +58,11 @@ export const handleMenuJump = (item: AppRouteRecord, jumpToFirst: boolean = fals
   const firstChild = findFirstLeafMenu(item.children)
 
   // 如果第一个子菜单是外部链接则打开新窗口
-  if (firstChild.meta?.link && !firstChild.meta.isIframe) {
-    return openExternalLink(firstChild.meta.link)
+  const childLink = getMenuExternalLink(firstChild)
+  if (childLink) {
+    return openExternalLink(childLink)
   }
 
   // 跳转到子菜单路径
-  router.push(firstChild.path)
+  return router.push(firstChild.path)
 }

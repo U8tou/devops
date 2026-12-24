@@ -2,9 +2,7 @@
 <template>
   <div
     class="w-full bg-[var(--default-bg-color)]"
-    :class="[
-      tabStyle === 'tab-card' || tabStyle === 'tab-google' ? 'mb-5 max-sm:mb-3 !bg-box' : ''
-    ]"
+    :class="{ '!bg-box': tabStyle === 'tab-card' || tabStyle === 'tab-google' }"
   >
     <div
       class="relative box-border flex-b h-15 leading-15 select-none"
@@ -16,9 +14,16 @@
     >
       <div class="flex-c flex-1 min-w-0 leading-15" style="display: flex">
         <!-- 系统信息  -->
-        <div class="flex-c c-p" @click="toHome" v-if="isTopMenu">
+        <div
+          v-if="isTopMenu || isTopLeftMenu"
+          class="flex-c c-p"
+          :style="isTopLeftMenu ? mixedBrandStyle : undefined"
+          @click="toHome"
+        >
           <ArtLogo class="pl-4.5" />
-          <p v-if="width >= 1400" class="my-0 mx-2 ml-2 text-lg">{{ AppConfig.systemInfo.name }}</p>
+          <p v-if="width >= 1400" class="my-0 mx-2 ml-2 text-lg whitespace-nowrap">
+            {{ AppConfig.systemInfo.name }}
+          </p>
         </div>
 
         <ArtLogo
@@ -26,44 +31,41 @@
           @click="toHome"
         />
 
-        <!-- 菜单按钮 -->
-        <ArtIconButton
-          v-if="isLeftMenu && shouldShowMenuButton"
-          icon="ri:menu-2-fill"
-          class="ml-3 max-sm:ml-[7px]"
-          @click="visibleMenu"
-        />
-
-        <!-- 刷新按钮 -->
-        <ArtIconButton
-          v-if="shouldShowRefreshButton"
-          icon="ri:refresh-line"
-          class="!ml-3 refresh-btn max-sm:!hidden"
-          :style="{ marginLeft: !isLeftMenu ? '10px' : '0' }"
-          @click="reload"
-        />
-
-        <!-- 快速入口 -->
-        <ArtFastEnter v-if="shouldShowFastEnter && width >= headerBarFastEnterMinWidth">
-          <ArtIconButton icon="ri:function-line" class="ml-3" />
-        </ArtFastEnter>
-
         <!-- 面包屑 -->
         <ArtBreadcrumb
-          v-if="(shouldShowBreadcrumb && isLeftMenu) || (shouldShowBreadcrumb && isDualMenu)"
+          v-if="
+            !isPublicHome &&
+            ((shouldShowBreadcrumb && isLeftMenu) || (shouldShowBreadcrumb && isDualMenu))
+          "
         />
 
         <!-- 顶部菜单 -->
         <ArtHorizontalMenu v-if="isTopMenu" :list="menuList" />
 
-        <!-- 混合菜单-顶部 -->
-        <ArtMixedMenu v-if="isTopLeftMenu" :list="menuList" />
+        <!-- 混合菜单沿用原菜单组件，主菜单固定为首页和工作台 -->
+        <ArtMixedMenu v-if="isTopLeftMenu" :list="primaryMenuList" />
       </div>
 
       <div class="flex-c gap-2.5">
+        <!-- 刷新按钮 -->
+        <ArtIconButton
+          v-if="shouldShowRefreshButton && !isPublicHome"
+          icon="ri:refresh-line"
+          class="refresh-btn max-sm:!hidden"
+          @click="refreshPage"
+        />
+
+        <!-- 快速入口 -->
+        <ArtFastEnter
+          v-if="shouldShowFastEnter && !isPublicHome && width >= headerBarFastEnterMinWidth"
+          @open-changelog="showChangelog = true"
+        >
+          <ArtIconButton icon="ri:function-line" />
+        </ArtFastEnter>
+
         <!-- 搜索 -->
         <div
-          v-if="shouldShowGlobalSearch"
+          v-if="shouldShowGlobalSearch && !isPublicHome"
           class="flex-cb w-40 h-9 px-2.5 c-p border border-g-400 rounded-custom-sm max-md:!hidden"
           @click="openSearchDialog"
         >
@@ -110,7 +112,10 @@
         </ElDropdown>
 
         <!-- 通知按钮（仅点击弹出/关闭抽屉） -->
-        <div v-if="shouldShowNotification" class="notice-trigger-zone flex shrink-0">
+        <div
+          v-if="shouldShowNotification && !isPublicHome"
+          class="notice-trigger-zone flex shrink-0"
+        >
           <div class="relative inline-block" @click.stop>
             <ArtIconButton
               icon="ri:notification-2-line"
@@ -127,18 +132,13 @@
         </div>
 
         <!-- 聊天按钮 -->
-        <div v-if="shouldShowChat" class="relative inline-block">
+        <div v-if="shouldShowChat && !isPublicHome" class="relative inline-block">
           <ArtIconButton icon="ri:message-3-line" class="chat-button relative" @click="openChat">
             <div
               v-if="hasUnreadChat"
               class="absolute top-2 right-2 size-1.5 !bg-success rounded-full"
             ></div>
           </ArtIconButton>
-        </div>
-
-        <!-- 设置按钮 -->
-        <div v-if="shouldShowSettings" class="flex-cc">
-          <ArtIconButton icon="ri:settings-line" class="setting-btn" @click="openSetting" />
         </div>
 
         <!-- 主题切换按钮 -->
@@ -149,12 +149,14 @@
         />
 
         <!-- 用户头像、菜单 -->
-        <ArtUserMenu />
+        <ArtUserMenu
+          :show-settings="shouldShowSettings"
+          @open-settings="openSetting"
+          @open-changelog="showChangelog = true"
+        />
       </div>
     </div>
-
-    <!-- 标签页 -->
-    <ArtWorkTab />
+    <ArtChangelogDialog v-model="showChangelog" />
   </div>
 </template>
 
@@ -174,6 +176,8 @@
   import { useHeaderBar } from '@/hooks/core/useHeaderBar'
   import { useNotificationStore } from '@/store/modules/notification'
   import { useImChatStore } from '@/store/modules/imChat'
+  import type { AppRouteRecord } from '@/types/router'
+  import ArtChangelogDialog from './widget/ArtChangelogDialog.vue'
   import ArtUserMenu from './widget/ArtUserMenu.vue'
 
   defineOptions({ name: 'ArtHeaderBar' })
@@ -182,6 +186,7 @@
   const isWindows = navigator.userAgent.includes('Windows')
 
   const router = useRouter()
+  const route = useRoute()
   const { locale } = useI18n()
   const { width } = useWindowSize()
 
@@ -191,7 +196,6 @@
 
   // 顶部栏功能配置
   const {
-    shouldShowMenuButton,
     shouldShowRefreshButton,
     shouldShowFastEnter,
     shouldShowBreadcrumb,
@@ -205,11 +209,33 @@
     fastEnterMinWidth: headerBarFastEnterMinWidth
   } = useHeaderBar()
 
-  const { menuOpen, menuType, isDark, tabStyle } = storeToRefs(settingStore)
+  const { menuType, isDark, tabStyle, getMenuOpenWidth } = storeToRefs(settingStore)
+  const isPublicHome = computed(() => route.path === '/')
 
   const { language } = storeToRefs(userStore)
   const { menuList } = storeToRefs(menuStore)
 
+  const primaryMenuList = computed<AppRouteRecord[]>(() => [
+    {
+      path: '/',
+      name: 'PublicHomeMenu',
+      meta: {
+        title: locale.value === 'zh' ? '首页' : 'Home',
+        icon: 'ri:home-4-line'
+      }
+    },
+    {
+      path: '/dashboard/console',
+      name: 'WorkbenchMenu',
+      meta: {
+        title: locale.value === 'zh' ? '工作台' : 'Workbench',
+        icon: 'ri:apps-2-line'
+      },
+      children: menuList.value
+    }
+  ])
+
+  const showChangelog = ref(false)
   const showNotice = ref(false)
   const notice = ref(null)
 
@@ -218,6 +244,12 @@
   const isDualMenu = computed(() => menuType.value === MenuTypeEnum.DUAL_MENU)
   const isTopMenu = computed(() => menuType.value === MenuTypeEnum.TOP)
   const isTopLeftMenu = computed(() => menuType.value === MenuTypeEnum.TOP_LEFT)
+  const mixedBrandStyle = computed(() => {
+    return {
+      width: width.value > 640 ? `calc(${getMenuOpenWidth.value} + 1px)` : '96px',
+      flex: '0 0 auto'
+    }
+  })
 
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
 
@@ -247,21 +279,13 @@
     toggleFullscreen()
   }
 
-  /**
-   * 切换菜单显示/隐藏状态
-   */
-  const visibleMenu = (): void => {
-    settingStore.setMenuOpen(!menuOpen.value)
-  }
-
-  const { homePath } = useCommon()
-  const { refresh } = useCommon()
+  const { homePath, refresh, refreshPage } = useCommon()
 
   /**
    * 跳转到首页
    */
   const toHome = (): void => {
-    router.push(homePath.value)
+    router.push(isTopLeftMenu.value ? '/' : homePath.value)
   }
 
   /**
@@ -414,10 +438,6 @@
 
   .language-btn:hover :deep(.art-svg-icon) {
     animation: moveUp 0.4s;
-  }
-
-  .setting-btn:hover :deep(.art-svg-icon) {
-    animation: rotate180 0.5s;
   }
 
   .full-screen-btn:hover :deep(.art-svg-icon) {

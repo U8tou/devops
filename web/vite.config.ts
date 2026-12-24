@@ -1,8 +1,10 @@
 import { defineConfig, loadEnv } from 'vite'
+import type { ConfigEnv, Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import vueDevTools from 'vite-plugin-vue-devtools'
+import { readFileSync } from 'node:fs'
+// import vueDevTools from 'vite-plugin-vue-devtools'
 import viteCompression from 'vite-plugin-compression'
 import Components from 'unplugin-vue-components/vite'
 import AutoImport from 'unplugin-auto-import/vite'
@@ -11,17 +13,23 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import tailwindcss from '@tailwindcss/vite'
 // import { visualizer } from 'rollup-plugin-visualizer'
 
-export default ({ mode }: { mode: string }) => {
+export default ({ mode, command }: ConfigEnv) => {
   const root = process.cwd()
   const env = loadEnv(mode, root)
   const { VITE_VERSION, VITE_PORT, VITE_BASE_URL, VITE_API_URL, VITE_API_PROXY_URL } = env
+  const appVersion = VITE_VERSION?.trim()
+  if (!appVersion) {
+    throw new Error('VITE_VERSION must be set to the current release version')
+  }
+  const releaseNotes = getChangelogRelease(root, appVersion)
+  const devUpdateVersion = command === 'serve' ? env.VITE_DEV_UPDATE_VERSION?.trim() : ''
 
   console.log(`🚀 API_URL = ${VITE_API_URL}`)
   console.log(`🚀 VERSION = ${VITE_VERSION}`)
 
   return defineConfig({
     define: {
-      __APP_VERSION__: JSON.stringify(VITE_VERSION)
+      __APP_VERSION__: JSON.stringify(appVersion)
     },
     /** 须与线上部署子路径一致（如 `/app/`），否则 dist 内 JS/CSS 引用 404，异步路由下易出现「只壳子无内容」。 */
     base: VITE_BASE_URL,
@@ -33,6 +41,23 @@ export default ({ mode }: { mode: string }) => {
           target: VITE_API_PROXY_URL,
           changeOrigin: true,
           timeout: 0,
+          proxyTimeout: 0,
+          configure: (proxy) => {
+            proxy.on('proxyRes', (proxyRes, req, res) => {
+              proxyRes.on('close', () => {
+                if (proxyRes.errored && !res.closed) {
+                  res.destroy(proxyRes.errored)
+                }
+              })
+            })
+          }
+        },
+        // 工作流执行过程通过 EventSource 推送，长任务期间保持代理连接。
+        '/api/dev_process/run_stream': {
+          target: VITE_API_PROXY_URL,
+          changeOrigin: true,
+          timeout: 0,
+          proxyTimeout: 0,
           configure: (proxy) => {
             proxy.on('proxyRes', (proxyRes, req, res) => {
               proxyRes.on('close', () => {
@@ -89,6 +114,7 @@ export default ({ mode }: { mode: string }) => {
       }
     },
     plugins: [
+      releaseVersionPlugin(appVersion, releaseNotes, VITE_BASE_URL, devUpdateVersion),
       vue(),
       tailwindcss(),
       // 自动按需导入 API
@@ -119,8 +145,9 @@ export default ({ mode }: { mode: string }) => {
         ext: '.gz', // 压缩后的文件名后缀
         threshold: 10240, // 只有大小大于该值的资源会被处理 10240B = 10KB
         deleteOriginFile: false // 压缩后是否删除原文件
-      }),
-      vueDevTools()
+      })
+      //  调试VUE3组件，支持vue3.2+，vite2.9+，vite3.x+，vite4.x+，vite5.x+
+      //  vueDevTools()
       // 打包分析
       // visualizer({
       //   open: true,
@@ -172,6 +199,85 @@ export default ({ mode }: { mode: string }) => {
       }
     }
   })
+}
+
+interface ChangelogRelease {
+  version: string
+  title: string
+  date: string
+  changes: string[]
+}
+
+function getChangelogRelease(root: string, version: string): ChangelogRelease {
+  const changelog = readFileSync(path.resolve(root, 'src/config/changelog.md'), 'utf8')
+  const normalizedVersion = version.replace(/^v/, '')
+  const release = changelog
+    .split(/^##\s+/m)
+    .slice(1)
+    .map((section): ChangelogRelease | null => {
+      const [heading = '', ...lines] = section.trim().split(/\r?\n/)
+      const [label = '', date = ''] = heading.split(/\s+-\s+/)
+      const match = label.match(/^v\d+\.\d+\.\d+\S*/)
+      if (!match) return null
+
+      return {
+        version: match[0],
+        title: label.slice(match[0].length).trim(),
+        date: date.trim(),
+        changes: lines.map((line) => line.match(/^\s*-\s+(.+)$/)?.[1]?.trim() ?? '').filter(Boolean)
+      }
+    })
+    .find(
+      (entry): entry is ChangelogRelease =>
+        entry !== null && entry.version.replace(/^v/, '') === normalizedVersion
+    )
+
+  if (!release) {
+    throw new Error(
+      `src/config/changelog.md must include a release heading matching VITE_VERSION (${version})`
+    )
+  }
+  return release
+}
+
+function releaseVersionPlugin(
+  version: string,
+  releaseNotes: ChangelogRelease,
+  baseUrl: string,
+  devUpdateVersion: string
+): Plugin {
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
+  const devPaths = new Set(['/version.json', `${normalizedBase}version.json`])
+  const manifest = JSON.stringify({ ...releaseNotes, version })
+  const devManifest = devUpdateVersion
+    ? JSON.stringify({ ...releaseNotes, version: devUpdateVersion })
+    : manifest
+
+  return {
+    name: 'release-version-manifest',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const pathname = new URL(req.url || '/', 'http://localhost').pathname
+        if (!devPaths.has(pathname)) {
+          next()
+          return
+        }
+
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
+        res.setHeader('Expires', '0')
+        res.end(devManifest)
+      })
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: manifest
+      })
+    }
+  }
 }
 
 function resolvePath(paths: string) {

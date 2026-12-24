@@ -2,7 +2,11 @@
 <template>
   <div class="art-full-height">
     <div class="box-border flex gap-4 h-full max-md:block max-md:gap-0 max-md:h-auto">
-      <div class="flex-shrink-0 w-58 h-full max-md:w-full max-md:h-auto max-md:mb-5">
+      <div
+        v-show="deptTreeVisible"
+        id="user-dept-tree"
+        class="flex-shrink-0 w-58 h-full max-md:w-full max-md:h-auto max-md:mb-5"
+      >
         <ElCard class="tree-card art-card-xs flex flex-col h-full mt-0" shadow="never">
           <template #header>
             <b>{{ $t('sys.common.dept') }}</b>
@@ -27,6 +31,16 @@
           <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
             <template #left>
               <ElSpace wrap>
+                <ElTooltip :content="deptToggleLabel" placement="top">
+                  <ElButton
+                    class="dept-toggle"
+                    :icon="deptTreeVisible ? Fold : Expand"
+                    :aria-label="deptToggleLabel"
+                    aria-controls="user-dept-tree"
+                    :aria-expanded="deptTreeVisible"
+                    @click="deptTreeVisible = !deptTreeVisible"
+                  />
+                </ElTooltip>
                 <ElButton v-auth="'sys:user:add'" @click="showDialog('add')" v-ripple>{{
                   $t('sys.user.addUser')
                 }}</ElButton>
@@ -40,6 +54,14 @@
                 </ElButton>
                 <ElButton v-auth="'sys:user:import'" @click="importDialogVisible = true" v-ripple>
                   {{ $t('sys.common.import') }}
+                </ElButton>
+                <ElButton
+                  v-if="hasAuth('sys:user:config')"
+                  :icon="Operation"
+                  @click="configVisible = true"
+                  v-ripple
+                >
+                  {{ $t('sys.user.config') }}
                 </ElButton>
               </ElSpace>
             </template>
@@ -107,7 +129,7 @@
                     icon="ri:phone-line"
                     style="flex-shrink: 0; font-size: 14px; color: #909399"
                   />
-                  <span>{{ row.phone || '-' }}</span>
+                  <span class="whitespace-nowrap">{{ formatPhone(row) }}</span>
                 </div>
                 <div
                   style="
@@ -182,7 +204,15 @@
                   {{ roleName }}
                 </ElTag>
               </div>
-              <span v-else style="font-size: 12px; color: #909399">-</span>
+              <ElTag
+                v-else
+                type="warning"
+                size="small"
+                :class="{ 'cursor-pointer': hasAuth('sys:user:assign_role') }"
+                @click="openRoleDialog(row)"
+              >
+                {{ $t('sys.common.statusPendingReview') }}
+              </ElTag>
             </template>
             <template #posts="{ row }">
               <div
@@ -217,6 +247,8 @@
         </ElCard>
       </div>
     </div>
+
+    <UserConfigDialog v-if="configVisible && hasAuth('sys:user:config')" v-model="configVisible" />
 
     <!-- 用户新增弹窗 -->
     <UserDialog
@@ -347,8 +379,11 @@
 
 <script setup lang="ts">
   import { reactive, h } from 'vue'
+  import { useLocalStorage } from '@vueuse/core'
   import { useI18n } from 'vue-i18n'
+  import { useUserStore } from '@/store/modules/user'
   import { useTable } from '@/hooks/core/useTable'
+  import { useAuth } from '@/hooks/core/useAuth'
   import {
     fetchGetUserList,
     fetchGetDeptAll,
@@ -363,6 +398,7 @@
   import UserSearch from '@/views/system/user/modules/user-search.vue'
   import { DialogType } from '@/types'
   import UserDialog from './modules/user-dialog.vue'
+  import UserConfigDialog from './modules/user-config-dialog.vue'
   import UserDetailDialog from './modules/user-detail-dialog.vue'
   import UserRoleDialog from './modules/user-role-dialog.vue'
   import UserDeptDialog from './modules/user-dept-dialog.vue'
@@ -376,13 +412,14 @@
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
   import ArtSvgIcon from '@/components/core/base/art-svg-icon/index.vue'
   import { ElMessageBox, ElMessage, ElTag, ElLink, ElCheckbox } from 'element-plus'
-  import { UploadFilled } from '@element-plus/icons-vue'
+  import { Expand, Fold, Operation, UploadFilled } from '@element-plus/icons-vue'
 
   type UserListItem = Api.SystemManage.UserListItem
 
   defineOptions({ name: 'TreeTable' })
 
   // 弹窗相关
+  const configVisible = ref(false)
   const dialogType = ref<DialogType>('add')
   const dialogVisible = ref(false)
   const detailDialogVisible = ref(false)
@@ -411,9 +448,15 @@
   const importFailList = ref<Api.SystemManage.UserImportFail[]>([])
 
   const { t } = useI18n()
+  const { hasAuth } = useAuth()
   // 更多操作按钮列表
   const moreButtonList = computed(() => [
-    { key: 'role', label: t('sys.user.bindRole'), icon: 'ri:user-star-line' },
+    {
+      key: 'role',
+      label: t('sys.user.bindRole'),
+      icon: 'ri:user-star-line',
+      auth: 'sys:user:assign_role'
+    },
     { key: 'dept', label: t('sys.user.bindDept'), icon: 'ri:organization-chart' },
     { key: 'post', label: t('sys.user.bindPost'), icon: 'ri:briefcase-line' },
     {
@@ -432,6 +475,15 @@
   ])
 
   // 部门树数据（来自接口）
+  const userStore = useUserStore()
+  const deptTreeVisible = useLocalStorage(
+    () => `sys-user-dept-tree-visible-${userStore.info.userId || 'guest'}`,
+    true,
+    { flush: 'sync', writeDefaults: false }
+  )
+  const deptToggleLabel = computed(() =>
+    t(deptTreeVisible.value ? 'sys.user.hideDeptTree' : 'sys.user.showDeptTree')
+  )
   const treeData = ref<Api.SystemManage.DeptTreeNode[]>([])
   const selectedDeptId = ref<string | undefined>(undefined)
 
@@ -539,6 +591,14 @@
       .filter((name) => name)
   }
 
+  const formatPhone = ({ phone, phoneArea }: UserListItem): string => {
+    const number = phone?.trim()
+    if (!number) return '-'
+    if (number.startsWith('+')) return number
+    const area = phoneArea?.trim().replace(/^\+/, '') || '86'
+    return `+${area} ${number}`
+  }
+
   /**
    * 格式化时间（统一使用 parseTime 函数）
    */
@@ -602,6 +662,13 @@
     detailDialogVisible.value = true
   }
 
+  /** 复用绑定角色入口，只有具备分配角色权限时才打开抽屉。 */
+  const openRoleDialog = (row: UserListItem): void => {
+    if (!hasAuth('sys:user:assign_role')) return
+    currentUserData.value = { id: row.id }
+    roleDialogVisible.value = true
+  }
+
   /**
    * 处理更多操作点击
    */
@@ -609,7 +676,7 @@
     currentUserData.value = { id: row.id }
     switch (item.key) {
       case 'role':
-        roleDialogVisible.value = true
+        openRoleDialog(row)
         break
       case 'dept':
         deptDialogVisible.value = true
@@ -812,7 +879,8 @@
   // 搜索表单
   const searchForm = ref({
     userName: undefined as string | undefined,
-    phone: undefined as string | undefined,
+    phone: '',
+    phoneArea: '',
     email: undefined as string | undefined,
     sex: undefined as number | undefined,
     status: undefined as number | undefined,
@@ -838,6 +906,7 @@
         size: 20,
         userName: '',
         phone: '',
+        phoneArea: '',
         email: ''
       },
       // 排除搜索表单中的日期区间字段
@@ -860,7 +929,7 @@
           prop: 'contact',
           label: t('sys.user.contact'),
           align: 'left',
-          minWidth: 140,
+          minWidth: 180,
           useSlot: true
         },
         {
@@ -945,7 +1014,8 @@
   const handleReset = () => {
     Object.assign(searchForm.value, {
       userName: undefined,
-      phone: undefined,
+      phone: '',
+      phoneArea: '',
       email: undefined,
       sex: undefined,
       status: undefined,
@@ -972,6 +1042,12 @@
 </script>
 
 <style scoped>
+  .dept-toggle {
+    width: 32px;
+    padding: 0;
+    font-size: 16px;
+  }
+
   .tree-card :deep(.el-card__body) {
     flex: 1;
     min-height: 0;

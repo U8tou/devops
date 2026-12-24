@@ -12,7 +12,6 @@ import (
 	githttp "github.com/go-git/go-git/v6/plumbing/transport/http"
 	gitssh "github.com/go-git/go-git/v6/plumbing/transport/ssh"
 	"github.com/go-git/go-git/v6/storage/memory"
-	"golang.org/x/crypto/ssh"
 )
 
 func strParamLower(m map[string]interface{}, key string) string {
@@ -51,7 +50,11 @@ func buildGitAuth(repoURL string, params map[string]interface{}) (transport.Auth
 		if err != nil {
 			return nil, fmt.Errorf("parse SSH private key: %w", err)
 		}
-		pub.HostKeyCallback = ssh.InsecureIgnoreHostKey()
+		cb, err := gitHostKeyCallback()
+		if err != nil {
+			return nil, err
+		}
+		pub.HostKeyCallback = cb
 		return pub, nil
 	default:
 		return nil, nil

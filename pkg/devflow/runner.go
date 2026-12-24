@@ -7,9 +7,9 @@ import (
 	"io"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
+	"pkg/alog"
+	"pkg/shellx"
 	"strings"
 	"sync"
 	"time"
@@ -59,9 +59,9 @@ func (w *cappedMergeWriter) resultString() string {
 
 // 各常量：单步子进程/单步远程 SSH 合并输出、聚合日志、落库 分层限制，防脚本刷爆库与页面。
 const (
-	maxScriptIOBytes  = 48_000  // 单步本地/SSH 子进程收集的原始输出上限
-	maxRunLogBytes    = 100_000 // 整个 Run 的聚合文本上限（行拼接后）
-	maxLogLineBytes   = 7_200   // 单条 append 到聚合日志的字符串上限（防单行超大）
+	maxScriptIOBytes = 48_000  // 单步本地/SSH 子进程收集的原始输出上限
+	maxRunLogBytes   = 100_000 // 整个 Run 的聚合文本上限（行拼接后）
+	maxLogLineBytes  = 7_200   // 单条 append 到聚合日志的字符串上限（防单行超大）
 )
 
 // RunProgress 可选：供 SSE 等场景推送节点与日志行；字段均可为空。
@@ -73,7 +73,7 @@ type RunProgress struct {
 	OnNodeEnd   func(nodeID, kind string, err error, duration time.Duration, transferBytes int64, skipped bool)
 }
 
-// Run 按拓扑序同步执行流程节点，返回聚合日志（由 BuildLastExecRecord 写入 last_exec_log / last_exec_result）。
+// Run 按先根后叶、从左到右、从上到下顺序同步执行流程节点，返回聚合日志（由 BuildLastExecRecord 写入 last_exec_log / last_exec_result）。
 // procEnv 为流程级环境变量，会并入本地 exec/git 子进程环境（同名覆盖）。
 // progress 非 nil 时同步回调日志行与节点起止（err 非 nil 表示该节点失败）。
 func Run(ctx context.Context, flowJSON, workspaceRoot, processID string, procEnv map[string]string, progress *RunProgress) (string, error) {
@@ -145,6 +145,9 @@ func Run(ctx context.Context, flowJSON, workspaceRoot, processID string, procEnv
 	}
 
 	for _, n := range ordered {
+		if err := ctx.Err(); err != nil {
+			return trimLog(b.String()), err
+		}
 		kind, params, err := ParseNodeData(n.Data)
 		if err != nil {
 			return b.String(), fmt.Errorf("node %s: parse data: %w", n.ID, err)
@@ -214,62 +217,52 @@ func runShell(ctx context.Context, cwd, script string, procEnv map[string]string
 	if strings.TrimSpace(script) == "" {
 		return fmt.Errorf("empty script")
 	}
-	if runtime.GOOS == "windows" {
-		// 单条临时 .cmd、一次 cmd /C，与手写 bat 同一会话。对 mvn、npm 等子 .cmd 在各行前自动加
-		// call，避免无 call 时父批处理在子 .cmd 处被替换结束。含 &/| 的复合行原样写出，由用户自理。
-		bat, err := winBatchFileFromScript(script)
-		if err != nil {
-			return err
-		}
-		f, err := os.CreateTemp("", "shh-devflow-*.cmd")
-		if err != nil {
-			return fmt.Errorf("temp script: %w", err)
-		}
-		tmpPath := f.Name()
-		// 不可在首行前加 UTF-8 BOM：否则首行不是有效的 @echo off，会保持 echo on，把脚本每一行
-		// 都回显到输出，看起来像在「逐条执行」；且 BOM 在少数环境下会显示为乱码。
-		if _, werr := f.WriteString(bat); werr != nil {
-			_ = f.Close()
-			_ = os.Remove(tmpPath)
-			return fmt.Errorf("write temp script: %w", werr)
-		}
-		if cerr := f.Close(); cerr != nil {
-			_ = os.Remove(tmpPath)
-			return fmt.Errorf("close temp script: %w", cerr)
-		}
-		defer func() { _ = os.Remove(tmpPath) }()
-		cmd := exec.CommandContext(ctx, "cmd", "/C", tmpPath)
-		cmd.Dir = cwd
-		if len(procEnv) > 0 {
-			cmd.Env = OsEnvWithProcess(defaultEnviron(), procEnv)
-		}
-		var outWin cappedMergeWriter
-		outWin.limit = maxScriptIOBytes
-		cmd.Stdout = &outWin
-		cmd.Stderr = &outWin
-		err = cmd.Run()
-		appendLog(strings.TrimSpace(outWin.resultString()))
-		if err != nil {
-			return fmt.Errorf("script failed: %w", err)
-		}
-		return nil
+
+	rt, err := shellx.Resolve()
+	if err != nil {
+		msg := shellx.MissingRuntimeMessage()
+		fmt.Println(msg)
+		alog.Error(msg, err.Error())
+		appendLog(msg)
+		return shellx.WrapMissingRuntimeError(err)
 	}
 
-	cmd := exec.CommandContext(ctx, "sh", "-c", script)
-	cmd.Dir = cwd
-	if len(procEnv) > 0 {
-		cmd.Env = OsEnvWithProcess(defaultEnviron(), procEnv)
+	f, err := os.CreateTemp(cwd, ".shh-devflow-*.sh")
+	if err != nil {
+		return fmt.Errorf("temp script: %w", err)
 	}
-	var outUnix cappedMergeWriter
-	outUnix.limit = maxScriptIOBytes
-	cmd.Stdout = &outUnix
-	cmd.Stderr = &outUnix
-	err := cmd.Run()
-	appendLog(strings.TrimSpace(outUnix.resultString()))
+	tmpPath := f.Name()
+	scriptPathForShell := filepath.ToSlash("./" + filepath.Base(tmpPath))
+	if _, werr := f.WriteString(normalizeShellScript(script)); werr != nil {
+		_ = f.Close()
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("write temp script: %w", werr)
+	}
+	if cerr := f.Close(); cerr != nil {
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("close temp script: %w", cerr)
+	}
+	defer func() { _ = os.Remove(tmpPath) }()
+
+	cmd := rt.NewScriptFileCommand(ctx, scriptPathForShell)
+	cmd.Dir = cwd
+	cmd.Env = rt.Environ(OsEnvWithProcess(defaultEnviron(), procEnv))
+	var out cappedMergeWriter
+	out.limit = maxScriptIOBytes
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	err = runCmdWithContext(ctx, cmd)
+	appendLog(strings.TrimSpace(out.resultString()))
 	if err != nil {
 		return fmt.Errorf("script failed: %w", err)
 	}
 	return nil
+}
+
+func normalizeShellScript(script string) string {
+	script = strings.ReplaceAll(script, "\r\n", "\n")
+	script = strings.ReplaceAll(script, "\r", "\n")
+	return script
 }
 
 func runNodeStep(ctx context.Context, kind string, params map[string]interface{}, nodeID string, nodes []FlowNode, edges []FlowEdge, baseDir string, procEnv map[string]string, appendLog func(string)) (int64, error) {
@@ -292,6 +285,9 @@ func runNodeStep(ctx context.Context, kind string, params map[string]interface{}
 		cwd := strParam(params, "cwd")
 		script := strParam(params, "script")
 		for i, sp := range targets {
+			if err := ctx.Err(); err != nil {
+				return 0, err
+			}
 			if len(targets) > 1 {
 				appendLog(fmt.Sprintf("--- remote SSH %d/%d: %s@%s ---", i+1, len(targets), strings.TrimSpace(sp.Username), strings.TrimSpace(sp.Host)))
 			}
@@ -388,15 +384,23 @@ func runRemoteSSHScript(ctx context.Context, sp *SshParams, cwd, script string, 
 	out.limit = maxScriptIOBytes
 	sess.Stdout = &out
 	sess.Stderr = &out
-	err = sess.Run("/bin/bash -s")
+	errCh := make(chan error, 1)
+	go func() { errCh <- sess.Run("/bin/bash -s") }()
+	var runErr error
+	select {
+	case runErr = <-errCh:
+	case <-ctx.Done():
+		_ = sess.Close()
+		runErr = ctx.Err()
+	}
 	text := strings.TrimSpace(out.resultString())
 	if text != "" {
 		for _, line := range strings.Split(text, "\n") {
 			appendLog(line)
 		}
 	}
-	if err != nil {
-		return fmt.Errorf("remote script: %w", err)
+	if runErr != nil {
+		return fmt.Errorf("remote script: %w", runErr)
 	}
 	return nil
 }
@@ -427,6 +431,9 @@ func runUploadServers(ctx context.Context, sp *SshParams, params map[string]inte
 	defer sc.Close()
 	var total int64
 	for _, local := range matches {
+		if err := ctx.Err(); err != nil {
+			return total, err
+		}
 		st, err := os.Stat(local)
 		if err != nil {
 			return 0, err
@@ -435,7 +442,7 @@ func runUploadServers(ctx context.Context, sp *SshParams, params map[string]inte
 		total += sz
 		rel := filepath.Base(local)
 		rpath := remotePath + "/" + rel
-		if err := sftpPutFile(sc, local, rpath); err != nil {
+		if err := sftpPutFile(ctx, sc, local, rpath); err != nil {
 			return total, fmt.Errorf("upload %s: %w", local, err)
 		}
 		appendLog(fmt.Sprintf("uploaded %s (%s)", rel, formatByteSize(sz)))
@@ -443,7 +450,10 @@ func runUploadServers(ctx context.Context, sp *SshParams, params map[string]inte
 	return total, nil
 }
 
-func sftpPutFile(sc *sftp.Client, localPath, remotePath string) error {
+func sftpPutFile(ctx context.Context, sc *sftp.Client, localPath, remotePath string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	remotePath = filepath.ToSlash(remotePath)
 	lf, err := os.Open(localPath)
 	if err != nil {
@@ -456,8 +466,36 @@ func sftpPutFile(sc *sftp.Client, localPath, remotePath string) error {
 		return err
 	}
 	defer rf.Close()
-	_, err = io.Copy(rf, lf)
+	return copyWithContext(ctx, rf, lf)
+}
+
+func copyWithContext(ctx context.Context, dst io.Writer, src io.Reader) error {
+	_, err := copyWithContextCount(ctx, dst, src)
 	return err
+}
+
+func copyWithContextCount(ctx context.Context, dst io.Writer, src io.Reader) (int64, error) {
+	buf := make([]byte, 32*1024)
+	var written int64
+	for {
+		if err := ctx.Err(); err != nil {
+			return written, err
+		}
+		n, readErr := src.Read(buf)
+		if n > 0 {
+			m, writeErr := dst.Write(buf[:n])
+			written += int64(m)
+			if writeErr != nil {
+				return written, writeErr
+			}
+		}
+		if readErr != nil {
+			if readErr == io.EOF {
+				return written, nil
+			}
+			return written, readErr
+		}
+	}
 }
 
 func runRemoteDownload(ctx context.Context, sp *SshParams, params map[string]interface{}, baseDir string, appendLog func(string)) (int64, error) {
@@ -498,7 +536,7 @@ func runRemoteDownload(ctx context.Context, sp *SshParams, params map[string]int
 		return 0, err
 	}
 	defer lf.Close()
-	n, err := io.Copy(lf, rf)
+	n, err := copyWithContextCount(ctx, lf, rf)
 	if err != nil {
 		return n, err
 	}
@@ -511,9 +549,9 @@ func runRemoteDownload(ctx context.Context, sp *SshParams, params map[string]int
 
 // LastExec 状态常量（写入 last_exec_result 列）
 const (
-	LastExecStatusSuccess    = "success"
-	LastExecStatusFailed     = "failed"
-	LastExecStatusCancelled  = "cancelled"
+	LastExecStatusSuccess   = "success"
+	LastExecStatusFailed    = "failed"
+	LastExecStatusCancelled = "cancelled"
 )
 
 // 落库最后防线：与 maxRunLogBytes 同量级略放大，防误传超长时仍不撑爆长文本列与前端
@@ -536,7 +574,7 @@ func BuildLastExecRecord(logOut string, runErr error) (status string, logText st
 	switch {
 	case runErr == nil:
 		status = LastExecStatusSuccess
-	case errors.Is(runErr, context.Canceled):
+	case errors.Is(runErr, context.Canceled), errors.Is(runErr, context.DeadlineExceeded):
 		status = LastExecStatusCancelled
 	default:
 		status = LastExecStatusFailed

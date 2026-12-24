@@ -1,5 +1,3 @@
-//go:generate wire ./../wire
-//go:generate echo "这是一个简单的生成命令"
 package main
 
 import (

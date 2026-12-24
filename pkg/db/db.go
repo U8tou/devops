@@ -4,6 +4,7 @@ import (
 	devopsmodel "devops/model"
 	"fmt"
 	"log"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -14,7 +15,7 @@ import (
 	"time"
 
 	_ "github.com/glebarez/sqlite"
-	_ "github.com/go-sql-driver/mysql"
+	mysql "github.com/go-sql-driver/mysql"
 	_ "github.com/lib/pq"
 
 	"xorm.io/xorm"
@@ -26,7 +27,6 @@ var (
 	engineOnce sync.Once
 )
 
-// GetDb 获取数据库引擎单例
 func GetDb() *xorm.Engine {
 	engineOnce.Do(func() {
 		engine = newEngine()
@@ -34,7 +34,6 @@ func GetDb() *xorm.Engine {
 	return engine
 }
 
-// newEngine 创建数据库引擎
 func newEngine() *xorm.Engine {
 	cfg := conf.Db
 	var eng *xorm.Engine
@@ -49,23 +48,34 @@ func newEngine() *xorm.Engine {
 		dbPath := filepath.Join(rootDir, "db", cfg.Sqlite.Db)
 		eng, err = xorm.NewEngine("sqlite", dbPath)
 	case "mysql":
-		dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s",
-			cfg.Mysql.User,
-			url.QueryEscape(cfg.Mysql.Pwd),
-			cfg.Mysql.Addr,
-			cfg.Mysql.Port,
-			cfg.Mysql.Db,
-		)
+		dsn := (&mysql.Config{
+			User:                 cfg.Mysql.User,
+			Passwd:               cfg.Mysql.Pwd,
+			Net:                  "tcp",
+			Addr:                 fmt.Sprintf("%s:%d", cfg.Mysql.Addr, cfg.Mysql.Port),
+			DBName:               mysqlDBName(cfg.Mysql.Db),
+			Params:               mysqlDSNParams(cfg.Mysql.Db),
+			AllowNativePasswords: true,
+			ParseTime:            true,
+			Loc:                  time.Local,
+		}).FormatDSN()
 		eng, err = xorm.NewEngine("mysql", dsn)
 	case "pgsql":
-		dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable TimeZone=Asia/Shanghai",
-			cfg.Pgsql.Addr,
-			cfg.Pgsql.Port,
-			cfg.Pgsql.User,
-			cfg.Pgsql.Pwd,
-			cfg.Pgsql.Db,
-		)
-		eng, err = xorm.NewEngine("postgres", dsn)
+		q := url.Values{}
+		sslMode := strings.TrimSpace(cfg.Pgsql.SSLMode)
+		if sslMode == "" {
+			sslMode = "disable"
+		}
+		q.Set("sslmode", sslMode)
+		q.Set("TimeZone", "Asia/Shanghai")
+		u := &url.URL{
+			Scheme:   "postgres",
+			User:     url.UserPassword(cfg.Pgsql.User, cfg.Pgsql.Pwd),
+			Host:     net.JoinHostPort(cfg.Pgsql.Addr, fmt.Sprintf("%d", cfg.Pgsql.Port)),
+			Path:     "/" + cfg.Pgsql.Db,
+			RawQuery: q.Encode(),
+		}
+		eng, err = xorm.NewEngine("postgres", u.String())
 	default:
 		panic("unsupported database type: " + cfg.UseDb)
 	}
@@ -74,38 +84,65 @@ func newEngine() *xorm.Engine {
 		panic("failed to connect database: " + err.Error())
 	}
 
-	// 连接池配置
 	eng.SetMaxIdleConns(cfg.MaxIdleConn)
 	eng.SetMaxOpenConns(cfg.MaxOpenConn)
 	connMaxLifetime := cfg.ConnMaxLifetime
 	if connMaxLifetime <= 0 {
-		connMaxLifetime = 60 // 默认60秒
+		connMaxLifetime = 60
 	}
 	eng.SetConnMaxLifetime(time.Duration(connMaxLifetime) * time.Second)
 	eng.ShowSQL(cfg.ShowSQL)
 	eng.Logger().SetLevel(xlog.LogLevel(cfg.LogLevel))
 
-	// 自动同步表结构
 	if err = syncTables(eng); err != nil {
 		panic("failed to sync tables: " + err.Error())
 	}
-	// 初始化数据
-	err = InitData(eng)
-	if err != nil {
+	if err = InitData(eng); err != nil {
 		panic("failed to init data: " + err.Error())
 	}
 
-	fmt.Println("✅", cfg.UseDb, "ok!")
+	fmt.Println("database", cfg.UseDb, "ok!")
 	return eng
+}
+
+func mysqlDBName(raw string) string {
+	if idx := strings.Index(raw, "?"); idx >= 0 {
+		return raw[:idx]
+	}
+	return raw
+}
+
+func mysqlDSNParams(raw string) map[string]string {
+	idx := strings.Index(raw, "?")
+	params := map[string]string{
+		"charset": "utf8mb4",
+	}
+	if idx < 0 || idx == len(raw)-1 {
+		return params
+	}
+	values, err := url.ParseQuery(raw[idx+1:])
+	if err != nil {
+		return params
+	}
+	for k, vs := range values {
+		if len(vs) > 0 {
+			switch strings.ToLower(k) {
+			case "parsetime", "loc":
+				continue
+			}
+			params[k] = vs[len(vs)-1]
+		}
+	}
+	return params
 }
 
 type tableCommenter interface {
 	Comment() string
 }
 
-// syncTables 同步表结构（幂等操作）
 func syncTables(eng *xorm.Engine) error {
 	tables := []any{
+		new(model.SysConf),
 		new(model.SysUser),
 		new(model.SysUserRole),
 		new(model.SysUserDept),
@@ -158,18 +195,15 @@ func syncTableComments(eng *xorm.Engine, tables []any) error {
 	return nil
 }
 
-// InitData 初始化数据库数据（仅在表为空时执行）
 func InitData(eng *xorm.Engine) error {
-	// 检查是否已有数据
 	count, err := eng.Count(new(model.SysMenu))
 	if err != nil {
 		return err
 	}
 	if count > 0 {
-		return nil
+		return ensureDynamicConfig(eng)
 	}
 
-	// 执行初始化 SQL
 	rootDir, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("failed to get working directory: %w", err)
@@ -178,6 +212,21 @@ func InitData(eng *xorm.Engine) error {
 	if _, err = eng.ImportFile(sqlPath); err != nil {
 		return fmt.Errorf("failed to import %s: %w", sqlPath, err)
 	}
-	log.Println("✅ database initialized")
-	return nil
+	log.Println("database initialized")
+	return ensureDynamicConfig(eng)
+}
+
+// 已初始化的数据库不会重新导入 init.sql，只补充缺失的数据，保留管理员的设置。
+func ensureDynamicConfig(eng *xorm.Engine) error {
+	now := time.Now().Unix()
+	_, err := eng.Exec(`INSERT INTO sys_conf (id, conf, update_by, update_time)
+		SELECT ?, ?, 0, ? WHERE NOT EXISTS (SELECT 1 FROM sys_conf WHERE id = ?)`,
+		model.SystemConfID, `{"allowRegister":true}`, now, model.SystemConfID)
+	if err != nil {
+		return err
+	}
+	_, err = eng.Exec(`INSERT INTO sys_menu (id, pid, types, permis, remark, create_time, create_by, update_time, update_by)
+		SELECT 102101112, 102101, 2, 'sys:user:config', '动态配置', ?, 1, ?, 1
+		WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE permis = 'sys:user:config')`, now, now)
+	return err
 }

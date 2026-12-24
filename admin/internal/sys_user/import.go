@@ -2,6 +2,7 @@ package sysuser
 
 import (
 	"errors"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -14,7 +15,7 @@ import (
 	sysuser "system/impl/sys_user"
 	"system/model"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // 表头列名（与 UserExcelHeaders 一致，用于从 map 取值）
@@ -44,7 +45,10 @@ const (
 // @Param			updateExisting		formData		bool	false	"是否更新已经存在的用户数据"
 // @Success		200		{object}	r.MyResp{data=ImportResp}	"Success"
 // @Router			/sys_user/import [post]
-func Import(c *fiber.Ctx) error {
+func Import(c *echo.Context) error {
+	req := c.Request()
+	req.Body = http.MaxBytesReader(c.Response(), req.Body, importMaxSize+1024)
+
 	file, err := c.FormFile("file")
 	if err != nil {
 		return err
@@ -87,7 +91,7 @@ func Import(c *fiber.Ctx) error {
 		args.UpdateTime = tp
 		args.UpdateBy = loginId
 
-		existing, err := impl.GetByUserName(c.Context(), args.UserName)
+		existing, err := impl.GetByUserName(c.Request().Context(), args.UserName)
 		if err != nil {
 			failList = append(failList, ImportFail{Row: excelRowNum, Reason: err.Error()})
 			continue
@@ -98,17 +102,32 @@ func Import(c *fiber.Ctx) error {
 				failList = append(failList, ImportFail{Row: excelRowNum, Reason: "用户已存在，未勾选更新已有数据时跳过"})
 				continue
 			}
+			// 导入更新时，留空的联系方式保留原值。
+			if args.Phone == "" {
+				args.Phone, args.PhoneArea = existing.Phone, existing.PhoneArea
+			}
+			if args.Email == "" {
+				args.Email = existing.Email
+			}
 			args.Id = existing.Id
-			_, err = impl.Edit(c.Context(), &args)
+			_, err = impl.Edit(c.Request().Context(), &args)
 		} else {
-			// 不存在：新增（密码必填）
+			// 新增时联系方式和密码必填，更新已有账号时允许留空。
+			if args.Phone == "" {
+				failList = append(failList, ImportFail{Row: excelRowNum, Reason: "新增用户时手机号不能为空"})
+				continue
+			}
+			if args.Email == "" {
+				failList = append(failList, ImportFail{Row: excelRowNum, Reason: "新增用户时邮箱不能为空"})
+				continue
+			}
 			if args.Password == "" {
 				failList = append(failList, ImportFail{Row: excelRowNum, Reason: "新增用户时密码不能为空"})
 				continue
 			}
 			args.CreateTime = tp
 			args.CreateBy = loginId
-			_, err = impl.Add(c.Context(), &args)
+			_, err = impl.Add(c.Request().Context(), &args)
 		}
 		if err != nil {
 			failList = append(failList, ImportFail{Row: excelRowNum, Reason: err.Error()})
@@ -163,8 +182,9 @@ func parseAndValidateRow(row map[string]string) (model.SysUserDto, string) {
 	dto.PhoneArea = phoneArea
 
 	phone := get(colPhone)
-	if phone == "" {
-		return dto, "电话号码不能为空"
+	contact := AddReq{PhoneArea: phoneArea, Phone: phone}
+	if phone != "" && validator.DefaultValidator.StructPartial(contact, "PhoneArea", "Phone") != nil {
+		return dto, "手机号格式不正确"
 	}
 	dto.Phone = phone
 

@@ -33,7 +33,9 @@ import {
 const SKIP_ENCRYPT_PATH_MARKERS = [
   'sys_auth/login',
   'sys_auth/register',
-  'sys_auth/refresh_token'
+  'sys_auth/refresh_token',
+  // 公共配置不含敏感数据，保持明文响应以便注册页在密钥未同步时仍可读取。
+  'sys_auth/verification'
 ] as const
 
 function shouldSkipRequestBodyEncrypt(url: string | undefined): boolean {
@@ -53,8 +55,8 @@ let isUnauthorizedErrorShown = false
 let unauthorizedTimer: NodeJS.Timeout | null = null
 
 /** Token 刷新状态（并发 401 时仅发起一次刷新） */
-let isRefreshing = false
-const failedQueue: Array<{ resolve: (token: string) => void; reject: (err: unknown) => void }> = []
+const requestSessions = new WeakMap<InternalAxiosRequestConfig, string>()
+let refreshing: { session: string; promise: Promise<void> } | null = null
 
 /** 扩展 AxiosRequestConfig */
 interface ExtendedAxiosRequestConfig extends AxiosRequestConfig {
@@ -92,11 +94,13 @@ const axiosInstance = axios.create({
 /** 请求拦截器 */
 axiosInstance.interceptors.request.use(
   (request: InternalAxiosRequestConfig) => {
-    const { accessToken } = useUserStore()
+    const { accessToken, refreshToken } = useUserStore()
+    requestSessions.set(request, refreshToken)
     if (accessToken) request.headers.set('Authorization', accessToken)
 
     const skipCrypto =
       !isApiCryptoEnabled() ||
+      request.headers.get(API_CRYPTO_HEADER) === API_CRYPTO_HEADER_VALUE ||
       request.responseType === 'blob' ||
       request.data instanceof FormData ||
       shouldSkipRequestBodyEncrypt(request.url)
@@ -132,67 +136,63 @@ axiosInstance.interceptors.request.use(
   }
 )
 
-/** 处理刷新队列（刷新成功时让等待中的请求重试） */
-function processQueue(token: string | null, err: unknown = null) {
-  failedQueue.forEach(({ resolve, reject }) => (err ? reject(err) : resolve(token!)))
-  failedQueue.length = 0
-}
-
-/** 尝试用 refreshToken 刷新短 token，返回新 token */
-async function tryRefreshToken(): Promise<string> {
+/** 同步权限完成后，才允许等待中的请求使用新令牌。 */
+async function tryRefreshToken(refreshTokenValue: string): Promise<void> {
   const userStore = useUserStore()
-  const refreshTokenValue = userStore.refreshToken
-  if (!refreshTokenValue) throw new Error('No refresh token')
-
-  const res = await axiosInstance.request<BaseResponse<Api.Auth.LoginResponse>>({
+  const res = await axiosInstance.request<BaseResponse<Api.Auth.RefreshTokenResponse>>({
     method: 'POST',
     url: '/api/sys_auth/refresh_token',
     data: { refreshToken: refreshTokenValue }
   })
-  const payload = (res.data as BaseResponse<Api.Auth.LoginResponse>).data
+  const payload = res.data.data
   if (!payload?.token) throw new Error('Invalid refresh response')
-  userStore.setToken(payload.token, payload.refreshToken ?? refreshTokenValue)
-  return payload.token
+  if (!userStore.isLogin || userStore.refreshToken !== refreshTokenValue) {
+    throw new Error('Login session changed')
+  }
+  userStore.setToken(payload.token, payload.refreshToken)
+  await userStore.syncPermissions(payload)
 }
 
 /** 处理 401：有 refreshToken 则尝试刷新并重试，否则退出 */
-function handle401AndMaybeRetry(
-  originalConfig: InternalAxiosRequestConfig
+async function handle401AndMaybeRetry(
+  originalConfig: InternalAxiosRequestConfig & { retriedAfterRefresh?: boolean }
 ): Promise<AxiosResponse> {
   const userStore = useUserStore()
-
-  if (!originalConfig.url?.includes('refresh_token') && userStore.refreshToken) {
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => {
-        failedQueue.push({
-          resolve: (token) => {
-            originalConfig.headers.set('Authorization', token)
-            resolve(axiosInstance.request(originalConfig))
-          },
-          reject
-        })
-      })
-    }
-
-    isRefreshing = true
-    return tryRefreshToken()
-      .then((newToken) => {
-        processQueue(newToken, null)
-        originalConfig.headers.set('Authorization', newToken)
-        return axiosInstance.request(originalConfig)
-      })
-      .catch((refreshErr) => {
-        processQueue(null, refreshErr)
-        doLogout()
-        return Promise.reject(refreshErr)
-      })
-      .finally(() => {
-        isRefreshing = false
-      })
+  const refreshToken = userStore.refreshToken
+  // 旧登录会话的请求不能以新账号的身份重试，也不能将新账号登出。
+  if (requestSessions.get(originalConfig) !== refreshToken) {
+    throw createHttpError($t('httpMsg.unauthorized'), ApiStatus.unauthorized)
+  }
+  if (
+    originalConfig.url?.includes('refresh_token') ||
+    originalConfig.retriedAfterRefresh ||
+    !refreshToken
+  ) {
+    doLogout()
+    throw createHttpError($t('httpMsg.unauthorized'), ApiStatus.unauthorized)
   }
 
-  doLogout()
-  return Promise.reject(createHttpError($t('httpMsg.unauthorized'), ApiStatus.unauthorized))
+  // 较晚返回的 401 可能仍携带续签前的令牌，直接复用本次登录已取得的新令牌。
+  const sentToken = originalConfig.headers.get('Authorization')
+  if (refreshing?.session !== refreshToken && (!sentToken || sentToken === userStore.accessToken)) {
+    const promise = tryRefreshToken(refreshToken)
+      .catch((error) => {
+        if (userStore.refreshToken === refreshToken) doLogout()
+        throw error
+      })
+      .finally(() => {
+        if (refreshing?.session === refreshToken) refreshing = null
+      })
+    refreshing = { session: refreshToken, promise }
+  }
+
+  if (refreshing?.session === refreshToken) await refreshing.promise
+  if (!userStore.isLogin || refreshToken !== userStore.refreshToken) {
+    throw createHttpError($t('httpMsg.unauthorized'), ApiStatus.unauthorized)
+  }
+  // 重试后可能因权限变更返回 403，不能将业务请求失败当作续签失败退出登录。
+  originalConfig.retriedAfterRefresh = true
+  return axiosInstance.request(originalConfig)
 }
 
 /** 退出登录（延迟执行，供 401 场景调用） */

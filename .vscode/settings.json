@@ -1,0 +1,16 @@
+{
+    "go.testTimeout": "10m",
+    "go.testFlags": ["-v"],
+    "gopls": {
+      "build.expandWorkspaceToModule": true
+    },
+    // 运行 go test / 测试资源管理器时注入的环境变量（键值均为字符串）
+    "go.testEnvVars": {
+      // "MY_VAR": "value"
+      "TPSI_USE_PRODUCTION": "1",
+      "TPSI_PINSIGN_USE_CONFIG_CR_PUBKEY_ONLY": "1"
+    },
+    // 从文件加载环境变量
+    // "go.testEnvFile": "${workspaceFolder}/admin/cmd/ai_dev.env"
+  }
+  

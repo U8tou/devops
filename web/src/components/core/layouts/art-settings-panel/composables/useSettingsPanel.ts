@@ -135,16 +135,10 @@ export function useSettingsPanel() {
       showDrawer.value = true
     }
 
-    // 关闭设置
-    const closeDrawer = () => {
-      showDrawer.value = false
-    }
-
     return {
       handleOpen,
       handleClose,
-      openSetting,
-      closeDrawer
+      openSetting
     }
   }
 

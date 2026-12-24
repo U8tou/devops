@@ -8,7 +8,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统角色_分页
@@ -21,10 +21,10 @@ import (
 // @Success		200		{object}	r.MyResp{data=ListResp}	"Success"
 // @Failure		500		{object}	r.MyResp					"Failure"
 // @Router			/sys_role/list [get]
-func List(c *fiber.Ctx) error {
+func List(c *echo.Context) error {
 	// 请求
 	var rq ListReq
-	if err := c.QueryParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	err := validator.Struct(rq)
@@ -40,7 +40,7 @@ func List(c *fiber.Ctx) error {
 	args.Role = rq.Role
 	args.Status = rq.Status
 	var iSysRoleImpl = sysrole.Impl()
-	total, rows, err := iSysRoleImpl.List(c.Context(), &args)
+	total, rows, err := iSysRoleImpl.List(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

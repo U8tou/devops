@@ -12,6 +12,12 @@ type LoginResp struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
+type CaptchaResp struct {
+	Enabled bool   `json:"enabled"`
+	CodeId  string `json:"codeId,omitempty"`
+	Image   string `json:"image,omitempty"`
+}
+
 // RefreshTokenReq Token刷新请求
 type RefreshTokenReq struct {
 	RefreshToken string `json:"refreshToken" example:"" validate:"required"` // 刷新令牌
@@ -48,12 +54,12 @@ type ChangePasswordReq struct {
 
 // UpdateProfileReq 个人信息更新请求（仅允许修改的字段）
 type UpdateProfileReq struct {
-	NickName  string `json:"nickName" validate:"omitempty,max=30"`    // 用户昵称
-	Email     string `json:"email" validate:"omitempty,email,max=50"` // 用户邮箱
-	PhoneArea string `json:"phoneArea" validate:"omitempty,max=10"`   // 电话区号
-	Phone     string `json:"phone" validate:"omitempty,max=20"`       // 电话号码
-	Sex       int8   `json:"sex" validate:"omitempty,oneof=1 2 3"`    // 用户性别:1_男,2_女,3_未知
-	Address   string `json:"address" validate:"omitempty,max=255"`    // 联系地址
+	NickName  string  `json:"nickName" validate:"omitempty,max=30"`    // 用户昵称
+	Email     string  `json:"email" validate:"omitempty,email,max=50"` // 用户邮箱
+	PhoneArea string  `json:"phoneArea" validate:"omitempty,max=10"`   // 电话区号
+	Phone     string  `json:"phone" validate:"omitempty,max=20"`       // 电话号码
+	Sex       int8    `json:"sex" validate:"omitempty,oneof=1 2 3"`    // 用户性别:1_男,2_女,3_未知
+	Address   *string `json:"address" validate:"omitempty,max=255"`    // 省略时保留原地址，传空字符串时清空
 }
 
 // UploadAvatarResp 头像上传响应
@@ -63,11 +69,37 @@ type UploadAvatarResp struct {
 
 // RegisterReq 用户注册请求
 type RegisterReq struct {
-	UserName string `json:"userName" validate:"required,min=3,max=20"` // 用户名
-	Password string `json:"password" validate:"required,min=6,max=20"` // 密码
+	UserName  string `json:"userName" validate:"required,min=3,max=20"`                          // 用户名
+	Email     string `json:"email" validate:"required,email,max=50" format:"email"`              // 用户邮箱
+	PhoneArea string `json:"phoneArea" default:"+86" validate:"omitempty,max=5"`                 // 电话区号，默认 +86
+	Phone     string `json:"phone" validate:"required,min=4,max=14,numeric,mobile_cn=PhoneArea"` // 不含区号的手机号
+	Code      string `json:"code" validate:"omitempty,len=6,numeric"`                            // 启用认证通知时必填
+	Password  string `json:"password" validate:"required,min=6,max=20"`                          // 密码
 }
 
 // RegisterResp 用户注册响应
 type RegisterResp struct {
 	UserName string `json:"userName"` // 注册成功的用户名
+}
+
+type VerificationResp struct {
+	AllowRegister bool   `json:"allowRegister"` // 是否允许用户自助注册
+	Notify        string `json:"notify" enums:"none,email,sms"`
+	Cooldown      int    `json:"cooldown"` // 再次获取验证码等待秒数
+}
+
+type SendCodeReq struct {
+	Purpose  string `json:"purpose" validate:"required,oneof=register reset"`
+	UserName string `json:"userName" validate:"required,max=30"`
+	Contact  string `json:"contact" validate:"omitempty,max=50"` // 仅注册时必填，找回密码时由后端读取绑定的邮箱或手机号
+}
+
+type SendCodeResp struct {
+	MaskedRecipient string `json:"maskedRecipient"`
+}
+
+type ResetPasswordReq struct {
+	UserName    string `json:"userName" validate:"required,max=30"`
+	Code        string `json:"code" validate:"required,len=6,numeric"`
+	NewPassword string `json:"newPassword" validate:"required,min=6,max=20"`
 }

@@ -7,7 +7,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		岗位_删除
@@ -19,16 +19,16 @@ import (
 // @Param			ids	body		DelReq	true	"IDs"
 // @Success		200	{object}	r.MyResp{data=DelResp}
 // @Router			/sys_post/del [delete]
-func Del(c *fiber.Ctx) error {
+func Del(c *echo.Context) error {
 	var rq DelReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
 		return err
 	}
 	impl := syspost.Impl()
-	affect, err := impl.Del(c.Context(), datacv.StrSliceToInt64Slice(rq.Ids))
+	affect, err := impl.Del(c.Request().Context(), datacv.StrSliceToInt64Slice(rq.Ids))
 	if err != nil {
 		return err
 	}

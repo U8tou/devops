@@ -8,7 +8,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		岗位_分页
@@ -20,9 +20,9 @@ import (
 // @Param			args	query		ListReq	true	"Request Parameters"
 // @Success		200		{object}	r.MyResp{data=ListResp}
 // @Router			/sys_post/list [get]
-func List(c *fiber.Ctx) error {
+func List(c *echo.Context) error {
 	var rq ListReq
-	if err := c.QueryParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
@@ -36,7 +36,7 @@ func List(c *fiber.Ctx) error {
 	args.Sort = rq.Sort
 	args.Status = rq.Status
 	impl := syspost.Impl()
-	total, rows, err := impl.List(c.Context(), &args)
+	total, rows, err := impl.List(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

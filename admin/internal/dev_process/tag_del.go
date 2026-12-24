@@ -1,26 +1,26 @@
 package dev_process
 
 import (
+	devimpl "devops/impl/dev_process"
 	"pkg/constx"
 	r "pkg/resp"
 	"pkg/tools/datacv"
-	devimpl "devops/impl/dev_process"
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
-func TagDel(c *fiber.Ctx) error {
+func TagDel(c *echo.Context) error {
 	var rq TagDelReq
-	rq.Id = c.Query("id")
+	rq.Id = c.QueryParam("id")
 	if err := validator.Struct(rq); err != nil {
 		return err
 	}
 	if _, err := constx.GetLoginId(c); err != nil {
 		return err
 	}
-	affect, err := devimpl.Impl().TagDel(c.Context(), datacv.StrToInt(rq.Id))
+	affect, err := devimpl.Impl().TagDel(c.Request().Context(), datacv.StrToInt(rq.Id))
 	if err != nil {
 		return err
 	}

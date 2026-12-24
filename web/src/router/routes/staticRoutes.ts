@@ -21,7 +21,13 @@ export const staticRoutes: AppRouteRecordRaw[] = [
   {
     path: '/auth/login',
     name: 'Login',
-    component: () => import('@views/auth/login/index.vue'),
+    redirect: (to) => ({
+      path: '/',
+      query: {
+        login: '1',
+        ...(typeof to.query.redirect === 'string' ? { redirect: to.query.redirect } : {})
+      }
+    }),
     meta: { title: 'menus.login.title', isHideTab: true }
   },
   {
@@ -63,13 +69,12 @@ export const staticRoutes: AppRouteRecordRaw[] = [
       }
     ]
   },
-  // 根 Layout 路由（子路由由 RouteRegistry 动态添加，必须置于 404 之前）
+  // 根布局路由：首页公开显示，登录后的动态工作台菜单挂载于此
   {
     path: '/',
     name: 'Root',
     component: () => import('@views/index/index.vue'),
-    redirect: '/dashboard/console',
-    children: []
+    meta: { title: '首页' }
   },
   // 404 必须放在最后，否则会拦截所有动态路由
   {

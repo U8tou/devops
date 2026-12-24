@@ -3,7 +3,11 @@
   <div
     class="layout-sidebar"
     v-if="showLeftMenu || isDualMenu"
-    :class="{ 'no-border': menuList.length === 0 }"
+    :class="{
+      'no-border': menuList.length === 0,
+      'is-dual-menu': isDualMenu,
+      'is-floating': isFloating
+    }"
   >
     <!-- 双列菜单（左侧） -->
     <div
@@ -15,7 +19,11 @@
 
       <ElScrollbar style="height: calc(100% - 135px)">
         <ul>
-          <li v-for="menu in firstLevelMenus" :key="menu.path" @click="handleMenuJump(menu, false)">
+          <li
+            v-for="menu in firstLevelMenus"
+            :key="menu.path"
+            @click="handleMenuJump(router, menu, true)"
+          >
             <ElTooltip
               class="box-item"
               effect="dark"
@@ -42,9 +50,11 @@
                     marginBottom: dualMenuShowText ? '5px' : '0'
                   }"
                 />
-                <span v-if="dualMenuShowText" class="text-md text-g-700">
-                  {{ $t(menu.meta.title) }}
-                </span>
+                <SidebarMenuLabel
+                  v-if="dualMenuShowText"
+                  class="text-md text-g-700"
+                  :text="$t(menu.meta.title)"
+                />
                 <div v-if="menu.meta.showBadge" class="art-badge art-badge-dual" />
               </div>
             </ElTooltip>
@@ -62,13 +72,24 @@
     <!-- 左侧菜单 || 双列菜单（右侧） -->
     <div
       v-show="menuList.length > 0"
+      ref="sidebarPanel"
       class="menu-left"
-      :class="`menu-left-${getMenuTheme.theme} menu-left-${!menuOpen ? 'close' : 'open'}`"
+      :class="[
+        `menu-left-${getMenuTheme.theme}`,
+        `menu-left-${!menuOpen ? 'close' : 'open'}`,
+        {
+          'menu-left-top-left': isTopLeftMenu,
+          'menu-left-with-collapse': showControls
+        }
+      ]"
       :style="{ background: getMenuTheme.background }"
+      @keydown.esc="temporaryOpen = false"
+      @focusout="handleFocusOut"
     >
-      <ElScrollbar :style="scrollbarStyle">
+      <ElScrollbar :style="scrollbarStyle" @pointermove="handleMenuHover">
         <!-- Logo、系统名称 -->
         <div
+          v-if="!isTopLeftMenu"
           class="header"
           @click="navigateToHome"
           :style="{
@@ -88,9 +109,16 @@
           </p>
         </div>
 
+        <!-- 临时模式始终使用内联子菜单，仅复用收起时的图标样式，避免触发二级弹窗。 -->
         <ElMenu
-          :class="'el-menu-' + getMenuTheme.theme"
-          :collapse="!menuOpen"
+          router
+          :class="[
+            'el-menu-' + getMenuTheme.theme,
+            { 'el-menu--collapse': isFloating && !menuOpen }
+          ]"
+          :style="isTopLeftMenu ? { height: '100%' } : undefined"
+          :collapse="!isFloating && !menuOpen"
+          :collapse-transition="!isFloating"
           :default-active="routerPath"
           :text-color="getMenuTheme.textColor"
           :unique-opened="uniqueOpened"
@@ -102,12 +130,42 @@
         >
           <SidebarSubmenu
             :list="menuList"
+            :menu-open="menuOpen"
             :isMobile="isMobileMode"
             :theme="getMenuTheme"
             @close="handleMenuClose"
           />
         </ElMenu>
       </ElScrollbar>
+
+      <div v-if="showControls" class="sidebar-footer" :style="{ color: getMenuTheme.iconColor }">
+        <button
+          type="button"
+          class="sidebar-collapse-btn"
+          :title="$t(collapseLabel)"
+          :aria-label="$t(collapseLabel)"
+          :aria-expanded="menuOpen"
+          @click="toggleMenuVisibility"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m11 7-5 5 5 5m7-10-5 5 5 5" />
+          </svg>
+        </button>
+        <button
+          v-if="menuOpen && !isMobileScreen"
+          type="button"
+          class="sidebar-pin-btn"
+          :title="$t(pinLabel)"
+          :aria-label="$t(pinLabel)"
+          :aria-pressed="menuPinned"
+          @click="togglePin"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 3h10v3l-2 1v4l3.5 3v1H5.5v-1L9 11V7L7 6Z" />
+            <path d="M12 15v6" />
+          </svg>
+        </button>
+      </div>
 
       <!-- 双列菜单右侧折叠按钮 -->
       <div class="dual-menu-collapse-btn" v-if="isDualMenu" @click="toggleMenuVisibility">
@@ -137,8 +195,10 @@
   import { isIframe } from '@/utils/navigation'
   import { handleMenuJump } from '@/utils/navigation'
   import SidebarSubmenu from './widget/SidebarSubmenu.vue'
+  import SidebarMenuLabel from './widget/SidebarMenuLabel.vue'
   import { useCommon } from '@/hooks/core/useCommon'
-  import { useWindowSize, useTimeoutFn } from '@vueuse/core'
+  import { onClickOutside, useEventListener, useWindowSize, useTimeoutFn } from '@vueuse/core'
+  import { useHeaderBar } from '@/hooks/core/useHeaderBar'
 
   defineOptions({ name: 'ArtSidebarMenu' })
 
@@ -149,9 +209,17 @@
   const route = useRoute()
   const router = useRouter()
   const settingStore = useSettingStore()
+  const { shouldShowMenuButton } = useHeaderBar()
 
-  const { getMenuOpenWidth, menuType, uniqueOpened, dualMenuShowText, menuOpen, getMenuTheme } =
-    storeToRefs(settingStore)
+  const {
+    getMenuOpenWidth,
+    menuType,
+    uniqueOpened,
+    dualMenuShowText,
+    menuOpen: storedMenuOpen,
+    menuPinned,
+    getMenuTheme
+  } = storeToRefs(settingStore)
 
   // 组件内部状态
   const defaultOpenedMenus = ref<string[]>([])
@@ -173,11 +241,74 @@
   const isDualMenu = computed(() => menuType.value === MenuTypeEnum.DUAL_MENU)
 
   // 移动端屏幕判断（使用 computed 避免重复计算）
-  const isMobileScreen = computed(() => width.value < MOBILE_BREAKPOINT)
+  const isMobileScreen = computed(() => width.value <= MOBILE_BREAKPOINT)
+  const showControls = computed(() => showLeftMenu.value && shouldShowMenuButton.value)
+  const isFloating = computed(
+    () => showControls.value && !isMobileScreen.value && !menuPinned.value
+  )
+  const sidebarPanel = useTemplateRef('sidebarPanel')
+  // 临时展开只改变面板的显示宽度，避免写入持久化设置或挤动内容区。
+  const temporaryOpen = ref(false)
+  const menuOpen = computed(() => (isFloating.value ? temporaryOpen.value : storedMenuOpen.value))
+  const collapseLabel = computed(() =>
+    menuOpen.value
+      ? 'setting.basics.list.collapseSidebarAction'
+      : 'setting.basics.list.expandSidebarAction'
+  )
+  const pinLabel = computed(() =>
+    menuPinned.value
+      ? 'setting.basics.list.unpinSidebarAction'
+      : 'setting.basics.list.pinSidebarAction'
+  )
+
+  const togglePin = () => {
+    const pinned = !menuPinned.value
+    temporaryOpen.value = !pinned
+    settingStore.menuPinned = pinned
+    settingStore.setMenuOpen(pinned)
+  }
+
+  const handleMenuHover = (event: PointerEvent) => {
+    if (isFloating.value && event.pointerType === 'mouse') temporaryOpen.value = true
+  }
+
+  // 路由加载遮罩会触发面板的 pointerleave，即使鼠标还在菜单上。
+  // 只在临时展开期间检查实际移动，移出页面时也收起。
+  const trackingTarget = computed(() => (temporaryOpen.value ? document : null))
+  useEventListener(
+    trackingTarget,
+    'pointermove',
+    (event: PointerEvent) => {
+      const panel = sidebarPanel.value
+      if (event.pointerType !== 'mouse' || !panel || event.composedPath().includes(panel)) return
+      const { left, top, right, bottom } = panel.getBoundingClientRect()
+      const { clientX, clientY } = event
+      if (clientX < left || clientX >= right || clientY < top || clientY >= bottom) {
+        temporaryOpen.value = false
+      }
+    },
+    { capture: true, passive: true }
+  )
+  useEventListener(trackingTarget, 'mouseleave', () => {
+    temporaryOpen.value = false
+  })
+
+  const handleFocusOut = (event: FocusEvent) => {
+    if (event.relatedTarget instanceof Node && !sidebarPanel.value?.contains(event.relatedTarget)) {
+      temporaryOpen.value = false
+    }
+  }
+
+  onClickOutside(sidebarPanel, () => {
+    temporaryOpen.value = false
+  })
+  watch(isFloating, (floating) => {
+    if (!floating) temporaryOpen.value = false
+  })
 
   // 路由相关
-  const firstLevelMenuPath = computed(() => route.matched[0]?.path)
   const routerPath = computed(() => String(route.meta.activePath || route.path))
+  const firstLevelMenuPath = computed(() => `/${routerPath.value.split('/')[1]}`)
 
   // 菜单数据
   const firstLevelMenus = computed(() => {
@@ -188,8 +319,8 @@
     const menuStore = useMenuStore()
     const allMenus = menuStore.menuList
 
-    // 如果不是顶部左侧菜单或双列菜单，直接返回完整菜单列表
-    if (!isTopLeftMenu.value && !isDualMenu.value) {
+    // 混合布局的顶部只放首页和工作台，原有业务菜单完整显示在左侧菜单中。
+    if (isTopLeftMenu.value || !isDualMenu.value) {
       return allMenus
     }
 
@@ -204,8 +335,9 @@
     }
 
     // 返回当前顶级路径对应的子菜单
-    const currentTopPath = `/${route.path.split('/')[1]}`
-    const currentMenu = allMenus.find((menu) => menu.path === currentTopPath)
+    const currentMenu =
+      allMenus.find((menu) => menu.path === firstLevelMenuPath.value) ||
+      (route.path === '/' ? allMenus.find((menu) => !menu.meta.isHide) : undefined)
     return currentMenu?.children ?? []
   })
 
@@ -262,24 +394,17 @@
    * 导航到首页
    */
   const navigateToHome = (): void => {
-    router.push(homePath.value)
+    router.push(isTopLeftMenu.value ? '/' : homePath.value)
   }
 
   /**
    * 切换菜单显示/隐藏
    */
   const toggleMenuVisibility = (): void => {
-    settingStore.setMenuOpen(!menuOpen.value)
-
-    // 移动端模态框控制逻辑
-    if (isMobileScreen.value) {
-      if (!menuOpen.value) {
-        // 菜单即将打开，立即显示模态框
-        showMobileModal.value = true
-      } else {
-        // 菜单即将关闭，延迟隐藏模态框确保动画完成
-        delayHideMobileModal()
-      }
+    if (isFloating.value) {
+      temporaryOpen.value = !temporaryOpen.value
+    } else {
+      settingStore.setMenuOpen(!menuOpen.value)
     }
   }
 
@@ -304,7 +429,7 @@
    * 监听窗口尺寸变化，自动处理移动端菜单
    */
   watch(width, (newWidth) => {
-    if (newWidth < MOBILE_BREAKPOINT) {
+    if (newWidth <= MOBILE_BREAKPOINT) {
       settingStore.setMenuOpen(false)
       if (!menuOpen.value) {
         showMobileModal.value = false
@@ -342,14 +467,17 @@
   @use './theme';
 
   .layout-sidebar {
+    --sidebar-open-width: v-bind(menuopenwidth);
+    --sidebar-closed-width: v-bind(menuclosewidth);
+
     // 展开的宽度
     .el-menu:not(.el-menu--collapse) {
-      width: v-bind(menuopenwidth);
+      width: var(--sidebar-open-width);
     }
 
     // 折叠后宽度
     .el-menu--collapse {
-      width: v-bind(menuclosewidth);
+      width: var(--sidebar-closed-width);
     }
   }
 </style>

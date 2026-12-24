@@ -10,9 +10,10 @@
     <div class="h-9/10 mt-2 overflow-hidden">
       <ElScrollbar>
         <div
-          class="h-17.5 leading-17.5 border-b border-g-300 text-sm overflow-hidden last:border-b-0"
+          class="h-17.5 leading-17.5 border-b border-g-300 text-sm truncate last:border-b-0"
           v-for="(item, index) in list"
           :key="index"
+          :title="`${item.username} ${item.type} ${item.target}`"
         >
           <span class="text-g-800 font-medium">{{ item.username }}</span>
           <span class="mx-2 text-g-600">{{ item.type }}</span>

@@ -10,7 +10,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统部门表_新增
@@ -23,10 +23,10 @@ import (
 // @Success		200		{object}	r.MyResp{data=AddResp}	"Success"
 // @Failure		500		{object}	r.MyResp					"Failure"
 // @Router			/sys_dept/add [post]
-func Add(c *fiber.Ctx) error {
+func Add(c *echo.Context) error {
 	// 请求
 	var rq AddReq
-	err := c.BodyParser(&rq)
+	err := c.Bind(&rq)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func Add(c *fiber.Ctx) error {
 	args.UpdateTime = tp
 	args.UpdateBy = loginId
 	var iSysDeptImpl = sysdept.Impl()
-	affect, err := iSysDeptImpl.Add(c.Context(), &args)
+	affect, err := iSysDeptImpl.Add(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

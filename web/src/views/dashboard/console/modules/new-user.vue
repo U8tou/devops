@@ -1,6 +1,6 @@
 <template>
-  <div class="art-card p-5 h-128 overflow-hidden mb-5 max-sm:mb-4">
-    <div class="art-card-header">
+  <div class="art-card p-5 h-128 overflow-hidden mb-5 max-sm:h-auto max-sm:mb-4">
+    <div class="art-card-header flex-wrap gap-2 max-sm:pr-0">
       <div class="title">
         <h4>新用户</h4>
         <p>这个月增长<span class="text-success">+20%</span></p>
@@ -37,7 +37,7 @@
             </div>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="进度" width="240">
+        <ElTableColumn label="进度" min-width="112">
           <template #default="scope">
             <ElProgress
               :percentage="scope.row.pro"

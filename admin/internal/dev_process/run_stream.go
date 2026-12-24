@@ -1,14 +1,13 @@
 package dev_process
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"admin/internal/datapermctx"
@@ -19,16 +18,10 @@ import (
 	r "pkg/resp"
 	"pkg/tools/datacv"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/valyala/fasthttp"
+	"github.com/labstack/echo/v5"
 )
 
-// runCancelMap：同一用户 + 流程 id 仅保留一次执行；新开流会先取消旧 run。
-var runCancelMap sync.Map // key: runCancelKey -> context.CancelFunc
-
-func runCancelKey(loginId int64, processID string) string {
-	return fmt.Sprintf("%d:%s", loginId, processID)
-}
+const runStreamHeartbeat = 10 * time.Second
 
 type sseProgressPayload struct {
 	Type          string `json:"type"`
@@ -37,10 +30,10 @@ type sseProgressPayload struct {
 	Line          string `json:"line,omitempty"`
 	OK            bool   `json:"ok,omitempty"`
 	Error         string `json:"error,omitempty"`
-	StartedAtMs   int64  `json:"startedAtMs,omitempty"`   // 节点开始执行（Unix 毫秒），node_start
-	DurationMs    int64  `json:"durationMs,omitempty"`    // 节点耗时（毫秒），node_end
-	TransferBytes int64  `json:"transferBytes,omitempty"` // 上传/下载字节数，node_end
-	Skipped       bool   `json:"skipped,omitempty"`       // 本节点因流程开关未执行
+	StartedAtMs   int64  `json:"startedAtMs,omitempty"`
+	DurationMs    int64  `json:"durationMs,omitempty"`
+	TransferBytes int64  `json:"transferBytes,omitempty"`
+	Skipped       bool   `json:"skipped,omitempty"`
 }
 
 type sseDonePayload struct {
@@ -54,9 +47,13 @@ func appendSSE(event string, data []byte) []byte {
 	return buf.Bytes()
 }
 
-// RunStream GET /dev_process/run_stream?id=流程ID — SSE 实时推送执行进度与日志（Query 可带 token 供 EventSource）。
-func RunStream(c *fiber.Ctx) error {
-	id := strings.TrimSpace(c.Query("id"))
+func sseKeepaliveComment() []byte {
+	return []byte(": keepalive\n\n")
+}
+
+// RunStream GET /dev_process/run_stream?id=流程ID — SSE 实时推送执行进度与日志
+func RunStream(c *echo.Context) error {
+	id := strings.TrimSpace(c.QueryParam("id"))
 	if id == "" {
 		return errs.New("id required")
 	}
@@ -69,7 +66,7 @@ func RunStream(c *fiber.Ctx) error {
 		return err
 	}
 	impl := devimpl.Impl()
-	row, err := impl.Get(c.Context(), id)
+	row, err := impl.Get(c.Request().Context(), id)
 	if err != nil {
 		return err
 	}
@@ -83,118 +80,147 @@ func RunStream(c *fiber.Ctx) error {
 	flow := row.Flow
 	procEnv := envJSONToMap(row.EnvJson)
 	pid := datacv.StrToInt(id)
-	userCtx := c.UserContext()
-	if userCtx == nil {
-		userCtx = context.Background()
+	reqCtx := c.Request().Context()
+
+	runCtx, _, endRun := beginRunExecution(reqCtx, loginId, id, 30*time.Minute)
+	defer endRun()
+
+	res := c.Response()
+	res.Header().Set(echo.HeaderContentType, "text/event-stream")
+	res.Header().Set(echo.HeaderCacheControl, "no-cache")
+	res.Header().Set(echo.HeaderConnection, "keep-alive")
+	res.Header().Set("X-Accel-Buffering", "no")
+	res.WriteHeader(http.StatusOK)
+
+	flusher, ok := res.(http.Flusher)
+	if !ok {
+		return echo.NewHTTPError(http.StatusInternalServerError, "streaming unsupported")
+	}
+	w := res
+
+	events := make(chan []byte, 256)
+	heartbeat := time.NewTicker(runStreamHeartbeat)
+	defer heartbeat.Stop()
+
+	go func() {
+		defer close(events)
+
+		send := func(p sseProgressPayload) {
+			if runCtx.Err() != nil {
+				return
+			}
+			b, err := json.Marshal(p)
+			if err != nil {
+				return
+			}
+			var buf bytes.Buffer
+			fmt.Fprintf(&buf, "event: progress\ndata: %s\n\n", b)
+			select {
+			case events <- buf.Bytes():
+			case <-runCtx.Done():
+			}
+		}
+
+		progress := &devflow.RunProgress{
+			OnLog: func(line string) {
+				send(sseProgressPayload{Type: "log", Line: line})
+			},
+			OnNodeStart: func(nodeID, kind string, startedAt time.Time) {
+				send(sseProgressPayload{
+					Type:        "node_start",
+					NodeID:      nodeID,
+					Kind:        kind,
+					StartedAtMs: startedAt.UnixMilli(),
+				})
+			},
+			OnNodeEnd: func(nodeID, kind string, stepErr error, duration time.Duration, transferBytes int64, skipped bool) {
+				p := sseProgressPayload{
+					Type:          "node_end",
+					NodeID:        nodeID,
+					Kind:          kind,
+					OK:            stepErr == nil,
+					DurationMs:    duration.Milliseconds(),
+					TransferBytes: transferBytes,
+					Skipped:       skipped,
+				}
+				if stepErr != nil {
+					p.Error = stepErr.Error()
+				}
+				send(p)
+			},
+		}
+
+		runStart := time.Now()
+		started := runStart.Unix()
+		logOut, runErr := devflow.Run(runCtx, flow, root, id, procEnv, progress)
+		durationMs := time.Since(runStart).Milliseconds()
+		status, logText := devflow.BuildLastExecRecord(logOut, runErr)
+		if _, uerr := impl.UpdateLastExec(context.Background(), pid, started, durationMs, status, logText, loginId); uerr != nil {
+			select {
+			case events <- appendSSE("run_error", mustJSON(sseDonePayload{OK: false, Error: uerr.Error()})):
+			case <-runCtx.Done():
+			}
+			return
+		}
+
+		if runErr != nil {
+			if errors.Is(runErr, context.Canceled) || errors.Is(runErr, context.DeadlineExceeded) {
+				select {
+				case events <- appendSSE("cancelled", mustJSON(map[string]string{"reason": "cancelled"})):
+				case <-runCtx.Done():
+				}
+				return
+			}
+			select {
+			case events <- appendSSE("done", mustJSON(sseDonePayload{OK: false, Error: runErr.Error()})):
+			case <-runCtx.Done():
+			}
+			return
+		}
+		select {
+		case events <- appendSSE("done", mustJSON(sseDonePayload{OK: true})):
+		case <-runCtx.Done():
+		}
+	}()
+
+	write := func(chunk []byte) bool {
+		if _, err := w.Write(chunk); err != nil {
+			return false
+		}
+		flusher.Flush()
+		return true
 	}
 
-	c.Set("Content-Type", "text/event-stream")
-	c.Set("Cache-Control", "no-cache")
-	c.Set("Connection", "keep-alive")
-	c.Set("X-Accel-Buffering", "no")
-
-	c.Status(fiber.StatusOK).Context().SetBodyStreamWriter(fasthttp.StreamWriter(func(w *bufio.Writer) {
-		ctx, cancel := context.WithTimeout(userCtx, 30*time.Minute)
-		key := runCancelKey(loginId, id)
-		if old, ok := runCancelMap.LoadAndDelete(key); ok {
-			if fn, ok := old.(context.CancelFunc); ok {
-				fn()
+	for {
+		select {
+		case <-reqCtx.Done():
+			cancelRunExecution(loginId, id)
+			return nil
+		case chunk, ok := <-events:
+			if !ok {
+				return nil
+			}
+			if !write(chunk) {
+				cancelRunExecution(loginId, id)
+				return nil
+			}
+		case <-heartbeat.C:
+			if !write(sseKeepaliveComment()) {
+				cancelRunExecution(loginId, id)
+				return nil
 			}
 		}
-		runCancelMap.Store(key, cancel)
-
-		events := make(chan []byte, 256)
-
-		go func() {
-			defer close(events)
-			defer func() {
-				runCancelMap.Delete(key)
-				cancel()
-			}()
-
-			send := func(p sseProgressPayload) {
-				b, err := json.Marshal(p)
-				if err != nil {
-					return
-				}
-				var buf bytes.Buffer
-				fmt.Fprintf(&buf, "event: progress\ndata: %s\n\n", b)
-				select {
-				case events <- buf.Bytes():
-				case <-ctx.Done():
-				}
-			}
-
-			progress := &devflow.RunProgress{
-				OnLog: func(line string) {
-					send(sseProgressPayload{Type: "log", Line: line})
-				},
-				OnNodeStart: func(nodeID, kind string, startedAt time.Time) {
-					send(sseProgressPayload{
-						Type:        "node_start",
-						NodeID:      nodeID,
-						Kind:        kind,
-						StartedAtMs: startedAt.UnixMilli(),
-					})
-				},
-				OnNodeEnd: func(nodeID, kind string, stepErr error, duration time.Duration, transferBytes int64, skipped bool) {
-					p := sseProgressPayload{
-						Type:          "node_end",
-						NodeID:        nodeID,
-						Kind:          kind,
-						OK:            stepErr == nil,
-						DurationMs:    duration.Milliseconds(),
-						TransferBytes: transferBytes,
-						Skipped:       skipped,
-					}
-					if stepErr != nil {
-						p.Error = stepErr.Error()
-					}
-					send(p)
-				},
-			}
-
-			runStart := time.Now()
-			started := runStart.Unix()
-			logOut, runErr := devflow.Run(ctx, flow, root, id, procEnv, progress)
-			durationMs := time.Since(runStart).Milliseconds()
-			status, logText := devflow.BuildLastExecRecord(logOut, runErr)
-			// StreamWriter 在独立 goroutine 中，勿使用已失效的 fiber RequestCtx
-			if _, uerr := impl.UpdateLastExec(context.Background(), pid, started, durationMs, status, logText, loginId); uerr != nil {
-				d, _ := json.Marshal(sseDonePayload{OK: false, Error: uerr.Error()})
-				events <- appendSSE("run_error", d)
-				return
-			}
-
-			if runErr != nil {
-				if errors.Is(runErr, context.Canceled) {
-					d, _ := json.Marshal(map[string]string{"reason": "cancelled"})
-					events <- appendSSE("cancelled", d)
-					return
-				}
-				d, _ := json.Marshal(sseDonePayload{OK: false, Error: runErr.Error()})
-				events <- appendSSE("done", d)
-				return
-			}
-			d, _ := json.Marshal(sseDonePayload{OK: true})
-			events <- appendSSE("done", d)
-		}()
-
-		for chunk := range events {
-			if _, err := w.Write(chunk); err != nil {
-				return
-			}
-			if err := w.Flush(); err != nil {
-				return
-			}
-		}
-	}))
-	return nil
+	}
 }
 
-// RunCancel POST /dev_process/run_cancel?id= — 取消当前用户对该流程的流式执行（与 RunStream 共用 cancel）。
-func RunCancel(c *fiber.Ctx) error {
-	id := strings.TrimSpace(c.Query("id"))
+func mustJSON(v any) []byte {
+	b, _ := json.Marshal(v)
+	return b
+}
+
+// RunCancel POST /dev_process/run_cancel?id=
+func RunCancel(c *echo.Context) error {
+	id := strings.TrimSpace(c.QueryParam("id"))
 	if id == "" {
 		return errs.New("id required")
 	}
@@ -203,7 +229,7 @@ func RunCancel(c *fiber.Ctx) error {
 		return err
 	}
 	impl := devimpl.Impl()
-	row, err := impl.Get(c.Context(), id)
+	row, err := impl.Get(c.Request().Context(), id)
 	if err != nil {
 		return err
 	}
@@ -213,12 +239,6 @@ func RunCancel(c *fiber.Ctx) error {
 	if err := datapermctx.CheckCreateByWith(c, loginId, isRoot, row.CreateBy); err != nil {
 		return err
 	}
-	key := runCancelKey(loginId, id)
-	v, loaded := runCancelMap.LoadAndDelete(key)
-	if loaded {
-		if fn, ok := v.(context.CancelFunc); ok {
-			fn()
-		}
-	}
+	cancelRunExecution(loginId, id)
 	return r.Resp(c, map[string]bool{"ok": true})
 }

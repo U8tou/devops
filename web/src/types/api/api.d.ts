@@ -140,6 +140,12 @@ declare namespace Api {
       codeId?: string
     }
 
+    interface LoginCaptchaResponse {
+      enabled: boolean
+      codeId?: string
+      image?: string
+    }
+
     /** 登录响应（对应 internal_sys_auth.LoginResp） */
     interface LoginResponse {
       token: string
@@ -150,21 +156,52 @@ declare namespace Api {
     interface RegisterParams {
       userName: string
       password: string
-      nickName?: string
-      email?: string
+      email: string
+      phoneArea: string
+      phone: string
+      code?: string
+    }
+
+    interface Verification {
+      allowRegister: boolean
+      notify: 'none' | 'email' | 'sms'
+      cooldown: number
+    }
+
+    interface SendCodeParams {
+      purpose: 'register' | 'reset'
+      userName: string
+      contact?: string
+    }
+
+    interface SendCodeResponse {
+      maskedRecipient: string
+    }
+
+    interface ResetPasswordParams {
+      userName: string
+      code: string
+      newPassword: string
     }
 
     /** 注册响应（对应 internal_sys_auth.RegisterResp） */
     interface RegisterResponse {
-      token: string
-      refreshToken: string
-      needBindRole: boolean
+      userName: string
+      needBindRole?: boolean
     }
 
     /** Token 刷新请求（对应 sysauth.RefreshTokenReq） */
     interface RefreshTokenReq {
       /** 刷新令牌 */
       refreshToken: string
+    }
+
+    /** 续签时同步服务器当前的角色、菜单和操作权限。 */
+    interface RefreshTokenResponse extends LoginResponse {
+      userType: string
+      roles: string[]
+      menus: string[]
+      buttons: string[]
     }
 
     /** 用户信息（对应 internal_sys_auth.InfoResp，仅含文档中字段） */
@@ -302,9 +339,9 @@ declare namespace Api {
       userName: string
       password: string
       nickName: string
-      sex: number
+      sex?: number
       phone: string
-      phoneArea: string
+      phoneArea?: string
       email: string
       address: string
       status: number
@@ -319,9 +356,9 @@ declare namespace Api {
       id: string
       userName: string
       nickName: string
-      sex: number
-      phone: string
-      phoneArea: string
+      sex?: number
+      phone?: string
+      phoneArea?: string
       email: string
       address: string
       status: number
@@ -376,7 +413,10 @@ declare namespace Api {
 
     /** 用户搜索参数（支持基础字段及分页查询，与 /sys_user/list、/sys_user/export 保持一致） */
     type UserSearchParams = Partial<
-      Pick<UserListItem, 'id' | 'userName' | 'nickName' | 'sex' | 'phone' | 'email' | 'status'> &
+      Pick<
+        UserListItem,
+        'id' | 'userName' | 'nickName' | 'sex' | 'phoneArea' | 'phone' | 'email' | 'status'
+      > &
         Api.Common.CommonSearchParams & {
           /** 部门ID */
           deptId?: string

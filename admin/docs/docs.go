@@ -24,42 +24,6 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
-        "/common/get_file/{dir}/{obj}": {
-            "get": {
-                "description": "获取文件（仅允许访问配置的 Local 目录下白名单子目录，防御路径穿越与目录枚举）",
-                "produces": [
-                    "application/octet-stream"
-                ],
-                "tags": [
-                    "SysCommonApi"
-                ],
-                "summary": "公共接口_获取文件",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "文件夹",
-                        "name": "dir",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "文件名",
-                        "name": "obj",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "文件内容",
-                        "schema": {
-                            "type": "file"
-                        }
-                    }
-                }
-            }
-        },
         "/sys_auth/avatar": {
             "post": {
                 "security": [
@@ -100,6 +64,44 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/sysauth.UploadAvatarResp"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "500": {
+                        "description": "Failure",
+                        "schema": {
+                            "$ref": "#/definitions/resp.MyResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/sys_auth/captcha": {
+            "get": {
+                "description": "获取登录图形验证码",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "SysAuthApi"
+                ],
+                "summary": "系统认证_验证码",
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/resp.MyResp"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/sysauth.CaptchaResp"
                                         }
                                     }
                                 }
@@ -326,7 +328,7 @@ const docTemplate = `{
         },
         "/sys_auth/refresh_token": {
             "post": {
-                "description": "使用 RefreshToken 换取新的 AccessToken",
+                "description": "使用 RefreshToken 换取新的 AccessToken，同时同步用户角色、菜单和按钮权限",
                 "consumes": [
                     "application/json"
                 ],
@@ -360,7 +362,7 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/sysauth.LoginResp"
+                                            "$ref": "#/definitions/sysauth.RefreshTokenResp"
                                         }
                                     }
                                 }
@@ -402,7 +404,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "Success",
+                        "description": "OK",
                         "schema": {
                             "allOf": [
                                 {
@@ -418,9 +420,191 @@ const docTemplate = `{
                                 }
                             ]
                         }
+                    }
+                }
+            }
+        },
+        "/sys_auth/reset_password": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "SysAuthApi"
+                ],
+                "summary": "通过已绑定的邮箱或手机号重置密码",
+                "parameters": [
+                    {
+                        "description": "账号、验证码和新密码",
+                        "name": "args",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/sysauth.ResetPasswordReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/resp.MyResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/sys_auth/send_code": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "SysAuthApi"
+                ],
+                "summary": "获取注册或重置密码验证码",
+                "parameters": [
+                    {
+                        "description": "验证码用途、账号，注册时还需提供邮箱或手机号",
+                        "name": "args",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/sysauth.SendCodeReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/resp.MyResp"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/sysauth.SendCodeResp"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/sys_auth/verification": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "SysAuthApi"
+                ],
+                "summary": "认证通知方式和注册开关",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/resp.MyResp"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/sysauth.VerificationResp"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/sys_common/get_file/{dir}/{obj}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "获取文件",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "SysCommonApi"
+                ],
+                "summary": "公共接口_获取文件",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "文件夹",
+                        "name": "dir",
+                        "in": "path",
+                        "required": true
                     },
-                    "500": {
-                        "description": "Failure",
+                    {
+                        "type": "string",
+                        "description": "文件名",
+                        "name": "obj",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "文件内容",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/sys_conf/edit": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "SysConfApi"
+                ],
+                "summary": "保存系统动态配置",
+                "parameters": [
+                    {
+                        "description": "是否允许用户注册",
+                        "name": "args",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/sysconf.EditReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/resp.MyResp"
                         }
@@ -822,43 +1006,6 @@ const docTemplate = `{
                         "description": "Failure",
                         "schema": {
                             "$ref": "#/definitions/resp.MyResp"
-                        }
-                    }
-                }
-            }
-        },
-        "/sys_im/chat": {
-            "get": {
-                "description": "建立 IM 聊天室 WebSocket 连接。可选传 token 鉴权：有 token 且有效则显示登录用户昵称和头像，无 token 为游客。nickName 为纯昵称如 小王、游客；会话唯一性由 loginId、connId 区分。连接后通过 JSON 消息交互：\u003cbr/\u003e客户端→服务端：join(roomId)、leave(roomId)、message(roomId,content)；\u003cbr/\u003e服务端→客户端：message、joined、left、error、online(成员上线广播)、offline(成员下线广播)",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "SysImApi"
-                ],
-                "summary": "IM 聊天室 WebSocket",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "鉴权 token（可选），有则显示用户昵称，无则为游客",
-                        "name": "token",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "101": {
-                        "description": "Switching Protocols，升级为 WebSocket",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    "400": {
-                        "description": "非 WebSocket 升级请求",
-                        "schema": {
-                            "type": "string"
                         }
                     }
                 }
@@ -1869,37 +2016,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/sys_sse": {
-            "get": {
-                "description": "建立 Server-Sent Events 连接。connId 由后端用分布式 ID 生成，前端无需传；传 token 鉴权：有 token 且有效则为登录用户，sseId=loginId_connId，可被 SendToUser 定向通知；无 token 或无效为游客，sseId=guest_connId，仅能接收广播。",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "text/event-stream"
-                ],
-                "tags": [
-                    "SysSseApi"
-                ],
-                "summary": "SSE 长连接",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "鉴权 token（可选，也可放 Authorization 头）",
-                        "name": "token",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "text/event-stream 流式响应，含 heartbeat 保活",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
         "/sys_user/add": {
             "post": {
                 "security": [
@@ -2351,6 +2467,13 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "maxLength": 10,
+                        "type": "string",
+                        "description": "电话区号",
+                        "name": "phoneArea",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
                             1,
                             2,
@@ -2584,6 +2707,13 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "maxLength": 10,
+                        "type": "string",
+                        "description": "电话区号",
+                        "name": "phoneArea",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
                             1,
                             2,
@@ -2744,44 +2874,6 @@ const docTemplate = `{
                     }
                 }
             }
-        },
-        "/sys_websocket": {
-            "get": {
-                "description": "建立 WebSocket 连接，支持服务端推送与客户端上报；需传 uuid 标识连接，通过 syswebsocket.SendMsg(uuid, tag, msg) 推送；客户端可发送文本/二进制，服务端会 echo 文本消息",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "SysWebSocketApi"
-                ],
-                "summary": "WebSocket 全双工连接",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "连接标识，用于后续 SendMsg 定向推送",
-                        "name": "uuid",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "101": {
-                        "description": "Switching Protocols，升级为 WebSocket",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    "400": {
-                        "description": "uuid 为空或非 WebSocket 升级请求",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
         }
     },
     "definitions": {
@@ -2790,18 +2882,27 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "code": {
-                    "description": "状态码",
                     "type": "integer"
                 },
-                "data": {
-                    "description": "数据"
-                },
+                "data": {},
                 "msg": {
-                    "description": "消息",
                     "type": "string"
                 },
                 "timestamp": {
-                    "description": "时间戳",
+                    "type": "string"
+                }
+            }
+        },
+        "sysauth.CaptchaResp": {
+            "type": "object",
+            "properties": {
+                "codeId": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "image": {
                     "type": "string"
                 }
             }
@@ -3030,18 +3131,74 @@ const docTemplate = `{
                 }
             }
         },
+        "sysauth.RefreshTokenResp": {
+            "type": "object",
+            "properties": {
+                "buttons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "menus": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "refreshToken": {
+                    "type": "string"
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "token": {
+                    "type": "string"
+                },
+                "userType": {
+                    "type": "string"
+                }
+            }
+        },
         "sysauth.RegisterReq": {
             "type": "object",
             "required": [
+                "email",
                 "password",
+                "phone",
                 "userName"
             ],
             "properties": {
+                "code": {
+                    "description": "启用认证通知时必填",
+                    "type": "string"
+                },
+                "email": {
+                    "description": "用户邮箱",
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 50
+                },
                 "password": {
                     "description": "密码",
                     "type": "string",
                     "maxLength": 20,
                     "minLength": 6
+                },
+                "phone": {
+                    "description": "不含区号的手机号",
+                    "type": "string",
+                    "maxLength": 14,
+                    "minLength": 4
+                },
+                "phoneArea": {
+                    "description": "电话区号，默认 +86",
+                    "type": "string",
+                    "default": "+86",
+                    "maxLength": 5
                 },
                 "userName": {
                     "description": "用户名",
@@ -3060,11 +3217,66 @@ const docTemplate = `{
                 }
             }
         },
+        "sysauth.ResetPasswordReq": {
+            "type": "object",
+            "required": [
+                "code",
+                "newPassword",
+                "userName"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "newPassword": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "minLength": 6
+                },
+                "userName": {
+                    "type": "string",
+                    "maxLength": 30
+                }
+            }
+        },
+        "sysauth.SendCodeReq": {
+            "type": "object",
+            "required": [
+                "purpose",
+                "userName"
+            ],
+            "properties": {
+                "contact": {
+                    "description": "仅注册时必填，找回密码时由后端读取绑定的邮箱或手机号",
+                    "type": "string",
+                    "maxLength": 50
+                },
+                "purpose": {
+                    "type": "string",
+                    "enum": [
+                        "register",
+                        "reset"
+                    ]
+                },
+                "userName": {
+                    "type": "string",
+                    "maxLength": 30
+                }
+            }
+        },
+        "sysauth.SendCodeResp": {
+            "type": "object",
+            "properties": {
+                "maskedRecipient": {
+                    "type": "string"
+                }
+            }
+        },
         "sysauth.UpdateProfileReq": {
             "type": "object",
             "properties": {
                 "address": {
-                    "description": "联系地址",
+                    "description": "省略时保留原地址，传空字符串时清空",
                     "type": "string",
                     "maxLength": 255
                 },
@@ -3105,6 +3317,38 @@ const docTemplate = `{
                 "avatar": {
                     "description": "头像地址（相对路径或完整 URL）",
                     "type": "string"
+                }
+            }
+        },
+        "sysauth.VerificationResp": {
+            "type": "object",
+            "properties": {
+                "allowRegister": {
+                    "description": "是否允许用户自助注册",
+                    "type": "boolean"
+                },
+                "cooldown": {
+                    "description": "再次获取验证码等待秒数",
+                    "type": "integer"
+                },
+                "notify": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "email",
+                        "sms"
+                    ]
+                }
+            }
+        },
+        "sysconf.EditReq": {
+            "type": "object",
+            "required": [
+                "allowRegister"
+            ],
+            "properties": {
+                "allowRegister": {
+                    "type": "boolean"
                 }
             }
         },
@@ -3937,17 +4181,12 @@ const docTemplate = `{
         "sysuser.AddReq": {
             "type": "object",
             "required": [
-                "address",
                 "email",
                 "nickName",
                 "password",
                 "phone",
-                "phoneArea",
-                "remark",
-                "sex",
                 "status",
-                "userName",
-                "userType"
+                "userName"
             ],
             "properties": {
                 "address": {
@@ -3963,6 +4202,7 @@ const docTemplate = `{
                 "email": {
                     "description": "用户邮箱",
                     "type": "string",
+                    "format": "email",
                     "maxLength": 50
                 },
                 "nickName": {
@@ -3977,7 +4217,7 @@ const docTemplate = `{
                     "minLength": 6
                 },
                 "phone": {
-                    "description": "电话号码",
+                    "description": "手机号",
                     "type": "string",
                     "maxLength": 20
                 },
@@ -3995,7 +4235,7 @@ const docTemplate = `{
                 "sex": {
                     "description": "用户性别:1_男,2_女,3_未知",
                     "type": "integer",
-                    "default": 1,
+                    "default": 3,
                     "enum": [
                         1,
                         2,
@@ -4016,15 +4256,6 @@ const docTemplate = `{
                     "description": "用户账号",
                     "type": "string",
                     "maxLength": 30
-                },
-                "userType": {
-                    "description": "用户类型:00_系统用户",
-                    "type": "string",
-                    "default": "00",
-                    "maxLength": 2,
-                    "enum": [
-                        "00"
-                    ]
                 }
             }
         },
@@ -4154,17 +4385,10 @@ const docTemplate = `{
         "sysuser.EditReq": {
             "type": "object",
             "required": [
-                "address",
-                "email",
                 "id",
                 "nickName",
-                "phone",
-                "phoneArea",
-                "remark",
-                "sex",
                 "status",
-                "userName",
-                "userType"
+                "userName"
             ],
             "properties": {
                 "address": {
@@ -4177,12 +4401,8 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 100
                 },
-                "deleteTime": {
-                    "description": "删除时间",
-                    "type": "string"
-                },
                 "email": {
-                    "description": "用户邮箱",
+                    "description": "用户邮箱（选填）",
                     "type": "string",
                     "maxLength": 50
                 },
@@ -4202,7 +4422,7 @@ const docTemplate = `{
                     "minLength": 6
                 },
                 "phone": {
-                    "description": "电话号码",
+                    "description": "电话号码（选填）",
                     "type": "string",
                     "maxLength": 20
                 },
@@ -4218,9 +4438,8 @@ const docTemplate = `{
                     "maxLength": 500
                 },
                 "sex": {
-                    "description": "用户性别:1_男,2_女,3_未知",
+                    "description": "用户性别:1_男,2_女,3_未知，未传时保留原值，未设置时为未知",
                     "type": "integer",
-                    "default": 1,
                     "enum": [
                         1,
                         2,
@@ -4241,15 +4460,6 @@ const docTemplate = `{
                     "description": "用户账号",
                     "type": "string",
                     "maxLength": 30
-                },
-                "userType": {
-                    "description": "用户类型:00_系统用户",
-                    "type": "string",
-                    "default": "00",
-                    "maxLength": 2,
-                    "enum": [
-                        "00"
-                    ]
                 }
             }
         },

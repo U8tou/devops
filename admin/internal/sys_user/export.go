@@ -2,6 +2,7 @@ package sysuser
 
 import (
 	"bytes"
+	"net/http"
 	"strconv"
 
 	"admin/internal/datapermctx"
@@ -10,7 +11,7 @@ import (
 	sysuser "system/impl/sys_user"
 	"system/model"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		用户导出
@@ -22,9 +23,9 @@ import (
 // @Param			args	query		ListReq	true	"与 list 接口一致的筛选参数"
 // @Success		200		{file}		file	"用户列表.xlsx"
 // @Router			/sys_user/export [get]
-func Export(c *fiber.Ctx) error {
+func Export(c *echo.Context) error {
 	var rq ListReq
-	if err := c.QueryParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if rq.Size <= 0 || rq.Size > 100000 {
@@ -41,6 +42,7 @@ func Export(c *fiber.Ctx) error {
 	args.NickName = rq.NickName
 	args.Email = rq.Email
 	args.Phone = rq.Phone
+	args.PhoneArea = rq.PhoneArea
 	args.Sex = rq.Sex
 	args.Status = rq.Status
 	args.DeptId = datacv.StrToInt(rq.DeptId)
@@ -48,7 +50,7 @@ func Export(c *fiber.Ctx) error {
 		return err
 	}
 
-	_, rows, err := sysuser.Impl().List(c.Context(), &args)
+	_, rows, err := sysuser.Impl().List(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}
@@ -81,7 +83,7 @@ func Export(c *fiber.Ctx) error {
 	if err := f.Write(&buf); err != nil {
 		return err
 	}
-	c.Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	c.Set("Content-Disposition", `attachment; filename="用户列表.xlsx"`)
-	return c.Send(buf.Bytes())
+	c.Response().Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	c.Response().Header().Set("Content-Disposition", `attachment; filename="用户列表.xlsx"`)
+	return c.Blob(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buf.Bytes())
 }

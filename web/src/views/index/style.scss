@@ -1,10 +1,41 @@
 .app-layout {
   display: flex;
+  flex-direction: column;
   width: 100%;
+  height: 100vh;
   min-height: 100vh;
+  overflow: hidden;
   background: var(--default-bg-color);
 
+  #app-header {
+    position: relative;
+    z-index: 50;
+    flex-shrink: 0;
+    width: 100%;
+  }
+
+  .app-layout-body {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
   #app-sidebar {
+    flex-shrink: 0;
+    height: 100%;
+  }
+
+  .app-workspace {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  #app-worktabs {
     flex-shrink: 0;
   }
 
@@ -13,16 +44,8 @@
     flex: 1;
     flex-direction: column;
     min-width: 0;
-    height: 100vh;
+    min-height: 0;
     overflow: auto;
-
-    #app-header {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      flex-shrink: 0;
-      width: 100%;
-    }
 
     #app-content {
       flex: 1;
@@ -48,28 +71,28 @@
 
 @media only screen and (width <= 1180px) {
   .app-layout {
-    #app-main {
-      height: 100dvh;
-    }
+    height: 100dvh;
+    min-height: 100dvh;
   }
 }
 
 @media only screen and (width <= 800px) {
   .app-layout {
-    position: relative;
+    .app-layout-body {
+      width: 100%;
+    }
 
     #app-sidebar {
-      position: fixed;
+      position: absolute;
       top: 0;
+      bottom: 0;
       left: 0;
       z-index: 300;
-      height: 100vh;
+      height: auto;
     }
 
     #app-main {
       width: 100%;
-      height: auto;
-      overflow: visible;
 
       #app-content {
         :deep(.layout-content) {

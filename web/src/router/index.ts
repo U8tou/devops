@@ -5,14 +5,13 @@ import { configureNProgress } from '@/utils/router'
 import { setupBeforeEachGuard } from './guards/beforeEach'
 import { setupAfterEachGuard } from './guards/afterEach'
 
-// 创建路由实例
-export const router = createRouter({
-  history: createWebHashHistory(),
-  routes: staticRoutes // 静态路由
-})
-
-// 初始化路由
+// 只在应用安装时创建路由，避免模块重新加载时创建另一套 hash 历史和路由状态。
 export function initRouter(app: App<Element>): void {
+  const router = createRouter({
+    history: createWebHashHistory(),
+    routes: staticRoutes
+  })
+
   configureNProgress() // 顶部进度条
   setupBeforeEachGuard(router) // 路由前置守卫
   setupAfterEachGuard(router) // 路由后置守卫

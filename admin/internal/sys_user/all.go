@@ -8,7 +8,7 @@ import (
 	sysuser "system/impl/sys_user"
 	"system/model"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统用户_全部
@@ -20,7 +20,7 @@ import (
 // @Success		200	{object}	r.MyResp{data=ListResp}	"Success"
 // @Failure		500	{object}	r.MyResp					"Failure"
 // @Router			/sys_user/all [get]
-func All(c *fiber.Ctx) error {
+func All(c *echo.Context) error {
 	// 处理
 	var args model.SysUserDto
 	args.Status = 1
@@ -28,7 +28,7 @@ func All(c *fiber.Ctx) error {
 		return err
 	}
 	var iSysUserImpl = sysuser.Impl()
-	_, rows, err := iSysUserImpl.List(c.Context(), &args)
+	_, rows, err := iSysUserImpl.List(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

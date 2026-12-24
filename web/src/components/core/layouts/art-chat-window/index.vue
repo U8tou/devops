@@ -9,37 +9,36 @@
         }
       "
       :size="isMobile ? '100%' : '480px'"
-      :with-header="false"
+      :title="$t('chat.title', 'IM 聊天室')"
+      body-class="flex flex-col"
+      @opened="checkNotificationOverflow"
     >
-      <div class="mb-5 flex-cb">
-        <div>
-          <span class="text-base font-medium">{{ $t('chat.title', 'IM 聊天室') }}</span>
-          <div class="mt-1.5 flex items-center gap-2">
-            <div class="flex-c gap-1">
-              <div
-                class="h-2 w-2 rounded-full"
-                :class="isOnline ? 'bg-success/100' : 'bg-danger/100'"
-              ></div>
-              <span class="text-xs text-g-600">{{ isOnline ? '在线' : '离线' }}</span>
+      <template #header>
+        <div class="flex-cb mr-3 gap-2">
+          <div>
+            <span class="text-base font-medium">{{ $t('chat.title', 'IM 聊天室') }}</span>
+            <div class="mt-1.5 flex items-center gap-2">
+              <div class="flex-c gap-1">
+                <div
+                  class="h-2 w-2 rounded-full"
+                  :class="isOnline ? 'bg-success/100' : 'bg-danger/100'"
+                ></div>
+                <span class="text-xs text-g-600">{{ isOnline ? '在线' : '离线' }}</span>
+              </div>
+              <span v-if="isOnline && memberCount > 0" class="text-xs text-g-500">
+                {{ $t('chat.memberCount', { count: memberCount }) }}
+              </span>
             </div>
-            <span v-if="isOnline && memberCount > 0" class="text-xs text-g-500">
-              {{ $t('chat.memberCount', { count: memberCount }) }}
-            </span>
           </div>
-        </div>
-        <div class="flex-c gap-2">
           <ElButton type="default" size="small" @click="handleClearMessages">
             {{ $t('chat.clearMessages', '清空消息') }}
           </ElButton>
-          <ElIcon class="c-p" :size="20" @click="closeChat">
-            <Close />
-          </ElIcon>
         </div>
-      </div>
+      </template>
 
       <!-- 常驻通知横幅：通知为空时显示退出提示，否则显示上线/下线等通知，展示不全时才滚动 -->
       <div
-        class="mb-3 flex items-center gap-2 overflow-hidden rounded-md bg-g-200/60 px-3 py-2 text-xs text-g-600 dark:bg-g-600/30"
+        class="mb-3 flex shrink-0 items-center gap-2 overflow-hidden rounded-md bg-g-200/60 px-3 py-2 text-xs text-g-600 dark:bg-g-600/30"
       >
         <ArtSvgIcon icon="ri:megaphone-line" class="shrink-0 text-base text-theme" />
         <div ref="notificationContainerRef" class="relative min-w-0 flex-1 overflow-hidden">
@@ -62,105 +61,86 @@
         </div>
       </div>
 
-      <div class="flex h-[calc(100%-140px)] flex-col">
-        <!-- 聊天消息区域 -->
+      <!-- 聊天消息区域 -->
+      <div
+        class="min-h-0 flex-1 overflow-y-auto border-t-d py-4 [&::-webkit-scrollbar]:!w-1"
+        ref="messageContainer"
+      >
         <div
-          class="flex-1 overflow-y-auto border-t-d px-4 py-7.5 [&::-webkit-scrollbar]:!w-1"
-          ref="messageContainer"
+          v-if="chatMessages.length === 0"
+          class="flex flex-1 flex-col items-center justify-center py-12 text-g-500 text-sm"
         >
+          <span>{{
+            isReconnecting ? '正在重连...' : isOnline ? '暂无消息，发送一条开始聊天吧' : '连接中...'
+          }}</span>
+        </div>
+        <template v-else v-for="(message, index) in chatMessages" :key="message.id || index">
           <div
-            v-if="chatMessages.length === 0"
-            class="flex flex-1 flex-col items-center justify-center py-12 text-g-500 text-sm"
+            :class="[
+              'mb-7.5 flex w-full items-start gap-2',
+              message.isMe ? 'flex-row-reverse' : 'flex-row'
+            ]"
           >
-            <span>{{
-              isReconnecting
-                ? '正在重连...'
-                : isOnline
-                  ? '暂无消息，发送一条开始聊天吧'
-                  : '连接中...'
-            }}</span>
-          </div>
-          <template v-else v-for="(message, index) in chatMessages" :key="message.id || index">
-            <div
-              :class="[
-                'mb-7.5 flex w-full items-start gap-2',
-                message.isMe ? 'flex-row-reverse' : 'flex-row'
-              ]"
-            >
-              <ElAvatar :size="32" :src="resolveAvatar(message.avatar)" class="shrink-0" />
+            <ElAvatar :size="32" :src="resolveAvatar(message.avatar)" class="shrink-0" />
+            <div :class="['flex max-w-[70%] flex-col', message.isMe ? 'items-end' : 'items-start']">
               <div
-                :class="['flex max-w-[70%] flex-col', message.isMe ? 'items-end' : 'items-start']"
+                :class="[
+                  'mb-1 flex flex-col',
+                  message.isMe ? 'items-end text-right' : 'items-start text-left'
+                ]"
               >
-                <div
-                  :class="[
-                    'mb-1 flex flex-col',
-                    message.isMe ? 'items-end text-right' : 'items-start text-left'
-                  ]"
+                <span class="text-[13px] font-medium text-g-800">
+                  {{ parsedName(message).main }}
+                </span>
+                <span
+                  v-if="parsedName(message).suffix"
+                  class="mt-0.5 text-[10px] text-g-500 dark:text-g-400"
                 >
-                  <span class="text-[13px] font-medium text-g-800 dark:text-g-200">
-                    {{ parsedName(message).main }}
-                  </span>
-                  <span
-                    v-if="parsedName(message).suffix"
-                    class="mt-0.5 text-[10px] text-g-500 dark:text-g-400"
-                  >
-                    {{ parsedName(message).suffix }}
-                  </span>
-                </div>
-                <div
-                  :class="[
-                    'rounded-md px-3.5 py-2.5 text-sm leading-[1.4] text-g-900',
-                    message.isMe
-                      ? 'message-right bg-theme/15'
-                      : 'message-left bg-g-200/80 dark:bg-g-600/50'
-                  ]"
-                >
-                  {{ message.content }}
-                </div>
-                <span class="mt-0.5 text-[10px] text-g-500">{{ message.time }}</span>
+                  {{ parsedName(message).suffix }}
+                </span>
               </div>
-            </div>
-          </template>
-        </div>
-
-        <!-- 聊天输入区域 -->
-        <div class="px-4 pt-4">
-          <ElInput
-            v-model="messageText"
-            type="textarea"
-            :rows="3"
-            :placeholder="$t('chat.inputPlaceholder', '输入消息')"
-            resize="none"
-            @keyup.enter.prevent="sendMessage"
-          >
-            <template #append>
-              <div class="flex gap-2 py-2">
-                <ElButton :icon="Paperclip" circle plain />
-                <ElButton :icon="Picture" circle plain />
-                <ElButton type="primary" @click="sendMessage" v-ripple>
-                  {{ $t('chat.send', '发送') }}
-                </ElButton>
+              <div
+                :class="[
+                  'rounded-md px-3.5 py-2.5 text-sm leading-[1.4] text-g-900 wrap-anywhere',
+                  message.isMe
+                    ? 'message-right bg-theme/15'
+                    : 'message-left bg-g-200/80 dark:bg-g-600/50'
+                ]"
+              >
+                {{ message.content }}
               </div>
-            </template>
-          </ElInput>
-          <div class="mt-3 flex-cb">
-            <div class="flex-c">
-              <ArtSvgIcon icon="ri:image-line" class="mr-5 c-p text-g-600 text-lg" />
-              <ArtSvgIcon icon="ri:emotion-happy-line" class="mr-5 c-p text-g-600 text-lg" />
+              <span class="mt-0.5 text-[10px] text-g-500">{{ message.time }}</span>
             </div>
-            <ElButton type="primary" @click="sendMessage" v-ripple class="min-w-20">
-              {{ $t('chat.send', '发送') }}
-            </ElButton>
           </div>
-        </div>
+        </template>
       </div>
+
+      <!-- 聊天输入区域 -->
+      <template #footer>
+        <ElInput
+          v-model="messageText"
+          type="textarea"
+          :rows="3"
+          :placeholder="$t('chat.inputPlaceholder', '输入消息')"
+          resize="none"
+          @keyup.enter.prevent="sendMessage"
+        />
+        <div class="flex-cb w-full">
+          <div class="flex-c">
+            <ArtSvgIcon icon="ri:image-line" class="mr-5 c-p text-g-600 text-lg" />
+            <ArtSvgIcon icon="ri:emotion-happy-line" class="mr-5 c-p text-g-600 text-lg" />
+          </div>
+          <ElButton type="primary" @click="sendMessage" v-ripple class="min-w-20">
+            {{ $t('chat.send', '发送') }}
+          </ElButton>
+        </div>
+      </template>
     </ElDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
   import { useI18n } from 'vue-i18n'
-  import { Picture, Paperclip, Close } from '@element-plus/icons-vue'
   import { ElMessageBox } from 'element-plus'
   import { useImChatStore } from '@/store/modules/imChat'
   import { resolveImageUrl } from '@/utils/resolveImageUrl'
@@ -242,10 +222,6 @@
     imChatStore.sendMessage(text)
     messageText.value = ''
     scrollToBottom()
-  }
-
-  const closeChat = (): void => {
-    imChatStore.closeDrawer()
   }
 
   onMounted(() => {

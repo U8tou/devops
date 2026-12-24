@@ -1,12 +1,12 @@
 package syspost
 
 type ListReq struct {
-	Current int    `json:"current" default:"1" validate:"required,min=1,max=999999"`
-	Size    int    `json:"size" default:"20" validate:"required,min=1,max=999999"`
-	Id      string `json:"id"`
-	Name    string `json:"name"`
-	Sort    int    `json:"sort"`
-	Status  int8   `json:"status,omitempty" validate:"omitempty,oneof=1 2"`
+	Current int    `query:"current" default:"1" validate:"required,min=1,max=999999"`
+	Size    int    `query:"size" default:"20" validate:"required,min=1,max=999999"`
+	Id      string `query:"id"`
+	Name    string `query:"name"`
+	Sort    int    `query:"sort"`
+	Status  int8   `query:"status" validate:"omitempty,oneof=1 2"`
 }
 
 type ListResp struct {
@@ -24,7 +24,7 @@ type ListBody struct {
 }
 
 type GetReq struct {
-	Id string `json:"id" validate:"required,number"`
+	Id string `query:"id" validate:"required,number"`
 }
 
 type GetResp struct {

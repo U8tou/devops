@@ -42,8 +42,8 @@ export class MenuProcessor {
     const bypassFilter =
       this.isRootUser(userStore.info) || (menus?.length ? menus.includes('R_SUPER') : false)
 
-    if (!bypassFilter && menus && menus.length > 0) {
-      menuList = this.filterMenuByMenus(menuList, menus)
+    if (!bypassFilter) {
+      menuList = this.filterMenuByMenus(menuList, menus ?? [])
     }
 
     return this.filterEmptyMenus(menuList)

@@ -4,64 +4,88 @@
     :title="form.id ? $t('sys.user.titleWithId', { id: form.id }) : $t('sys.user.title')"
     size="640px"
     direction="rtl"
-    :destroy-on-close="false"
+    destroy-on-close
     @close="handleClose"
   >
-    <div class="flex flex-col h-full" v-loading="loading">
-      <div class="flex-1 overflow-auto pr-1">
-        <ElForm ref="formRef" :model="form" :rules="rules" label-position="top">
-          <ElFormItem :label="$t('sys.user.username')" prop="userName">
-            <ElInput v-model="form.userName" :placeholder="$t('sys.user.usernamePlaceholder')" />
-          </ElFormItem>
-          <ElFormItem :label="$t('sys.user.nickname')" prop="nickName">
-            <ElInput v-model="form.nickName" :placeholder="$t('sys.user.nicknamePlaceholder')" />
-          </ElFormItem>
-          <ElFormItem :label="$t('sys.user.phone')" prop="phone">
-            <ElInput v-model="form.phone" :placeholder="$t('sys.user.phonePlaceholder')" />
-          </ElFormItem>
-          <ElFormItem :label="$t('sys.user.email')" prop="email">
-            <ElInput v-model="form.email" :placeholder="$t('sys.user.emailPlaceholder')" />
-          </ElFormItem>
-          <ElFormItem :label="$t('sys.user.sex')" prop="sex">
-            <ElRadioGroup v-model="form.sex">
-              <ElRadio :label="1">{{ $t('sys.common.sexMale') }}</ElRadio>
-              <ElRadio :label="2">{{ $t('sys.common.sexFemale') }}</ElRadio>
-              <ElRadio :label="3">{{ $t('sys.common.sexUnknown') }}</ElRadio>
-            </ElRadioGroup>
-          </ElFormItem>
-          <ElFormItem :label="$t('sys.user.status')" prop="status">
-            <ElRadioGroup v-model="form.status">
-              <ElRadio :label="1">{{ $t('sys.common.statusNormal') }}</ElRadio>
-              <ElRadio :label="2">{{ $t('sys.common.statusDisabled') }}</ElRadio>
-            </ElRadioGroup>
-          </ElFormItem>
-          <ElFormItem :label="$t('sys.user.address')" prop="address">
-            <ElInput
-              v-model="form.address"
-              type="textarea"
-              :rows="2"
-              :placeholder="$t('sys.user.addressPlaceholder')"
-            />
-          </ElFormItem>
-          <ElFormItem :label="$t('sys.user.remark')" prop="remark">
-            <ElInput
-              v-model="form.remark"
-              type="textarea"
-              :rows="3"
-              :placeholder="$t('sys.user.remarkPlaceholder')"
-            />
-          </ElFormItem>
-        </ElForm>
-      </div>
-      <div class="mt-4 flex justify-end gap-3 pt-3">
-        <ElButton @click="handleClose" :disabled="submitLoading">{{
-          $t('common.cancel')
-        }}</ElButton>
-        <ElButton type="primary" @click="handleSubmit" :loading="submitLoading">{{
-          $t('common.confirm')
-        }}</ElButton>
-      </div>
-    </div>
+    <ElForm
+      v-loading="loading"
+      ref="formRef"
+      class="user-form"
+      :model="form"
+      :rules="rules"
+      label-position="top"
+      scroll-to-error
+    >
+      <ElFormItem :label="$t('sys.user.username')" prop="userName">
+        <ElInput
+          v-model="form.userName"
+          :prefix-icon="User"
+          :placeholder="$t('sys.user.usernamePlaceholder')"
+        />
+      </ElFormItem>
+      <ElFormItem :label="$t('sys.user.nickname')" prop="nickName">
+        <ElInput
+          v-model="form.nickName"
+          :prefix-icon="EditPen"
+          :placeholder="$t('sys.user.nicknamePlaceholder')"
+        />
+      </ElFormItem>
+      <ElFormItem :label="$t('sys.user.phone')" prop="phone">
+        <PhoneNumberInput
+          v-model.trim="form.phone"
+          v-model:area="form.phoneArea"
+          :prefix-icon="Cellphone"
+          :placeholder="$t('sys.user.phonePlaceholder')"
+        />
+      </ElFormItem>
+      <ElFormItem :label="$t('sys.user.email')" prop="email">
+        <ElInput
+          v-model.trim="form.email"
+          :prefix-icon="Message"
+          :placeholder="$t('sys.user.emailPlaceholder')"
+        />
+      </ElFormItem>
+      <ElFormItem :label="$t('sys.user.sex')" prop="sex">
+        <ElRadioGroup v-model="form.sex">
+          <ElRadio :value="1">{{ $t('sys.common.sexMale') }}</ElRadio>
+          <ElRadio :value="2">{{ $t('sys.common.sexFemale') }}</ElRadio>
+          <ElRadio :value="3">{{ $t('sys.common.sexUnknown') }}</ElRadio>
+        </ElRadioGroup>
+      </ElFormItem>
+      <ElFormItem :label="$t('sys.user.status')" prop="status">
+        <ElRadioGroup v-model="form.status">
+          <ElRadio :label="1">{{ $t('sys.common.statusNormal') }}</ElRadio>
+          <ElRadio :label="2">{{ $t('sys.common.statusDisabled') }}</ElRadio>
+        </ElRadioGroup>
+      </ElFormItem>
+      <ElFormItem :label="$t('sys.user.address')" prop="address">
+        <ElIcon class="textarea-prefix" aria-hidden="true"><Location /></ElIcon>
+        <ElInput
+          v-model="form.address"
+          type="textarea"
+          :rows="2"
+          :placeholder="$t('sys.user.addressPlaceholder')"
+        />
+      </ElFormItem>
+      <ElFormItem :label="$t('sys.user.remark')" prop="remark">
+        <ElIcon class="textarea-prefix" aria-hidden="true"><Document /></ElIcon>
+        <ElInput
+          v-model="form.remark"
+          type="textarea"
+          :rows="3"
+          :placeholder="$t('sys.user.remarkPlaceholder')"
+        />
+      </ElFormItem>
+    </ElForm>
+
+    <template #footer>
+      <ElButton @click="handleClose" :disabled="submitLoading">
+        {{ $t('common.cancel') }}
+      </ElButton>
+      <ElButton type="primary" :disabled="loading" @click="handleSubmit" :loading="submitLoading">
+        {{ $t('common.confirm') }}
+      </ElButton>
+    </template>
   </ElDrawer>
 </template>
 
@@ -69,7 +93,10 @@
   import type { FormInstance, FormRules } from 'element-plus'
   import { useI18n } from 'vue-i18n'
   import { ElMessage } from 'element-plus'
+  import { Cellphone, Document, EditPen, Location, Message, User } from '@element-plus/icons-vue'
   import { fetchGetUserDetail, fetchEditUser } from '@/api/system-manage'
+  import PhoneNumberInput from '@/components/core/forms/PhoneNumberInput.vue'
+  import { validateUserPhone } from '@/utils/form/user-contact'
 
   interface Props {
     modelValue: boolean
@@ -115,22 +142,28 @@
     ],
     phone: [
       { required: true, message: t('sys.user.phonePlaceholder'), trigger: 'blur' },
-      { pattern: /^1[3-9]\d{9}$/, message: t('sys.user.phoneFormatRule'), trigger: 'blur' }
+      {
+        validator: (_rule, value: string) => !value || validateUserPhone(value, form.phoneArea),
+        message: t('sys.user.phoneFormatRule'),
+        trigger: 'blur'
+      }
     ],
-    email: [{ type: 'email', message: t('sys.user.emailPlaceholder'), trigger: 'blur' }],
-    sex: [{ required: true, message: t('sys.user.sex'), trigger: 'change' }],
+    email: [
+      { required: true, message: t('sys.user.emailPlaceholder'), trigger: 'blur' },
+      { type: 'email', message: t('sys.user.emailFormatRule'), trigger: 'blur' }
+    ],
     status: [{ required: true, message: t('sys.user.statusPlaceholder'), trigger: 'change' }]
   }))
 
   /**
    * 表单数据
    */
-  const form = reactive<Partial<Api.SystemManage.UserListItem>>({
+  const form = reactive({
     id: '',
     userName: '',
     nickName: '',
     phone: '',
-    phoneArea: '',
+    phoneArea: '+86',
     email: '',
     sex: 3,
     status: 1,
@@ -153,7 +186,7 @@
       userName: '',
       nickName: '',
       phone: '',
-      phoneArea: '',
+      phoneArea: '+86',
       email: '',
       sex: 3,
       status: 1,
@@ -171,15 +204,17 @@
     try {
       loading.value = true
       const detail = await fetchGetUserDetail(props.userData.id)
+      const phoneArea = detail.phoneArea?.trim() || '+86'
+      const sex = Number(detail.sex)
       userDetail.value = detail
       Object.assign(form, {
         id: detail.id || '',
         userName: detail.userName || '',
         nickName: detail.nickName || '',
         phone: detail.phone || '',
-        phoneArea: detail.phoneArea || '',
+        phoneArea: phoneArea.startsWith('+') ? phoneArea : `+${phoneArea}`,
         email: detail.email || '',
-        sex: detail.sex ?? 3,
+        sex: sex === 1 || sex === 2 ? sex : 3,
         status: detail.status ?? 1,
         address: detail.address || '',
         remark: detail.remark || ''
@@ -218,10 +253,11 @@
    * 提交表单
    */
   const handleSubmit = async () => {
-    if (!formRef.value) return
+    if (!formRef.value || submitLoading.value) return
+    const valid = await formRef.value.validate().catch(() => false)
+    if (!valid) return
 
     try {
-      await formRef.value.validate()
       submitLoading.value = true
 
       if (!form.id) {
@@ -257,3 +293,5 @@
     }
   }
 </script>
+
+<style scoped src="./user-form.css"></style>

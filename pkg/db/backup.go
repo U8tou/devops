@@ -64,7 +64,7 @@ func StartBackup() {
 		return
 	}
 	backupCron.Start()
-	log.Println("✅ db backup cron started:", b.Cron)
+	log.Println("db backup cron started:", b.Cron)
 }
 
 // StopBackup 停止定时备份
@@ -223,7 +223,7 @@ func newEncryptWriter(w io.Writer, key []byte) (io.WriteCloser, error) {
 
 type cipherWriter struct {
 	stream cipher.Stream
-	w     io.Writer
+	w      io.Writer
 }
 
 func (c *cipherWriter) Write(p []byte) (n int, err error) {

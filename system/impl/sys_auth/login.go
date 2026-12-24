@@ -4,17 +4,21 @@ import (
 	"context"
 	"log"
 	"pkg/auth"
+	"pkg/conf"
 	"pkg/crypto"
 	"pkg/errs"
 	"pkg/tools/datacv"
 	"system/model"
 
-	sysmenu "system/impl/sys_menu"
 	sysuser "system/impl/sys_user"
 )
 
 // Login 登录：从 DB 查用户，bcrypt 校验密码，设置权限与 Token
 func (_ *SysAuthImpl) Login(ctx context.Context, args *model.LoginReq) (*model.LoginResp, error) {
+	if conf.Auth.Captcha && !auth.CheckCode(ctx, args.CodeId, args.Code) {
+		return nil, errs.ERR_LOGIN_VERIFY
+	}
+
 	isLogin := false
 	_, err := auth.TryLogin(ctx, args.UserName)
 	if err != nil {
@@ -37,8 +41,17 @@ func (_ *SysAuthImpl) Login(ctx context.Context, args *model.LoginReq) (*model.L
 	}
 
 	// 校验密码（支持 bcrypt 与明文兼容）
-	if !crypto.CheckPasswordHash(args.Password, user.Password) {
+	checkPassword := crypto.CheckPasswordHash
+	if conf.Auth.AllowLegacyPlaintextPasswd {
+		checkPassword = crypto.CheckPasswordHashLegacy
+	}
+	if !checkPassword(args.Password, user.Password) {
 		return nil, errs.ERR_PWD
+	}
+	if conf.Auth.AllowLegacyPlaintextPasswd && !crypto.IsBcryptHash(user.Password) {
+		if hashedPwd, hashErr := crypto.HashPassword(args.Password); hashErr == nil {
+			_, _ = userImpl.UpdatePasswordHash(ctx, user.Id, hashedPwd)
+		}
 	}
 
 	// 状态检查
@@ -46,59 +59,26 @@ func (_ *SysAuthImpl) Login(ctx context.Context, args *model.LoginReq) (*model.L
 		return nil, errs.ERR_SYS_405
 	}
 
-	// 根用户（userType=00）：全量菜单；普通用户须绑定角色
-	menuImpl := sysmenu.Impl()
-	var menus []model.SysMenuVo
-	fullAccess := user.UserType == model.UserTypeRoot
-	if fullAccess {
-		menus, _ = menuImpl.All(ctx)
-	} else {
-		roleIds, _ := userImpl.GetUserRoleIds(ctx, user.Id)
-		if len(roleIds) == 0 {
-			return nil, errs.ERR_NO_ROLE
+	var roleIDs []int64
+	if user.UserType != model.UserTypeRoot {
+		roleIDs, err = userImpl.GetUserRoleIds(ctx, user.Id)
+		if err != nil {
+			return nil, errs.Sys(err)
 		}
-		menus, _ = menuImpl.GetByRoleIds(ctx, roleIds)
-	}
-
-	ms := make([]string, 0)
-	ps := make([]string, 0)
-	for _, m := range menus {
-		if m.Permis != "" {
-			if m.Types == 1 {
-				// 菜单权限
-				ms = append(ms, m.Permis)
-			} else {
-				// 操作权限
-				ps = append(ps, m.Permis)
-			}
+		if len(roleIDs) == 0 {
+			return nil, errs.New("该账号正在等待管理员审核，审核通过后才能登录")
 		}
 	}
-	// ms = append(ms, "R_SUPER")
-	// ps = append(ps, "B_CODE1", "B_CODE2", "B_CODE3", "sys:user:edit", "sys:user:delete")
-
-	loginId := datacv.IntToStr(user.Id)
-	if err = auth.SetMenu(ctx, loginId, ms); err != nil {
-		return nil, errs.Sys(err)
-	}
-	if err = auth.SetPermis(ctx, loginId, ps); err != nil {
-		return nil, errs.Sys(err)
-	}
-
-	// 设置会话
-	mp := make(map[string]any, 6)
-	mp["loginId"] = user.Id
-	mp["userName"] = user.UserName
-	mp["nickName"] = user.NickName
-	mp["avatar"] = user.Avatar
-	mp["email"] = user.Email
-	mp["userType"] = user.UserType
-	err = auth.SetSess(ctx, loginId, mp)
-	if err != nil {
+	if _, _, err = syncUserSession(ctx, user, roleIDs); err != nil {
 		return nil, err
 	}
 
+	loginId := datacv.IntToStr(user.Id)
 	device := "web"
 	tokenInfo := auth.GetToken(ctx, loginId, device)
+	if tokenInfo.AccessToken == "" || tokenInfo.RefreshToken == "" {
+		return nil, errs.ERR_SYS_500
+	}
 	log.Println("✅ Login ok! userName:", args.UserName)
 
 	isLogin = true

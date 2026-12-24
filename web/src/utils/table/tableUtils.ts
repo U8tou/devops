@@ -64,14 +64,13 @@ function extractRecords<T>(obj: Record<string, unknown>, fields: string[]): T[] 
   return []
 }
 
-// 辅助函数：从对象中提取总数
-function extractTotal(obj: Record<string, unknown>, records: unknown[], fields: string[]): number {
-  for (const field of fields) {
-    if (field in obj && typeof obj[field] === 'number') {
-      return obj[field] as number
-    }
+// 分页接口可能用十进制字符串返回总数，不能用当前页行数替代。
+function extractTotal(obj: Record<string, unknown>): number | undefined {
+  for (const field of tableConfig.totalFields) {
+    const raw = obj[field]
+    const total = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw
+    if (typeof total === 'number' && Number.isSafeInteger(total) && total >= 0) return total
   }
-  return records.length
 }
 
 // 辅助函数：提取分页参数
@@ -134,26 +133,20 @@ export const defaultResponseAdapter = <T>(response: unknown): ApiResponse<T> => 
   }
 
   const res = response as Record<string, unknown>
-  let records: T[] = []
-  let total = 0
-  let pagination: Pick<ApiResponse<unknown>, 'current' | 'size'> | undefined
+  let records = extractRecords<T>(res, recordFields)
+  let total = extractTotal(res)
+  let pagination = extractPagination(res)
 
-  // 处理标准格式或直接列表
-  records = extractRecords(res, recordFields)
-  total = extractTotal(res, records, tableConfig.totalFields)
-  pagination = extractPagination(res)
-
-  // 如果没有找到，检查嵌套data
-  if (records.length === 0 && 'data' in res && typeof res.data === 'object') {
+  if (
+    records.length === 0 &&
+    res.data &&
+    typeof res.data === 'object' &&
+    !Array.isArray(res.data)
+  ) {
     const data = res.data as Record<string, unknown>
-    records = extractRecords(data, ['list', 'records', 'items'])
-    total = extractTotal(data, records, tableConfig.totalFields)
+    records = extractRecords<T>(data, recordFields)
+    total = extractTotal(data) ?? total
     pagination = extractPagination(res, data)
-
-    if (Array.isArray(res.data)) {
-      records = res.data as T[]
-      total = records.length
-    }
   }
 
   if (!recordFields.some((field) => field in res) && records.length === 0) {
@@ -162,7 +155,7 @@ export const defaultResponseAdapter = <T>(response: unknown): ApiResponse<T> => 
     console.warn('扩展字段请到 utils/table/tableConfig 文件配置')
   }
 
-  const result: ApiResponse<T> = { records, total }
+  const result: ApiResponse<T> = { records, total: total ?? records.length }
   if (pagination) {
     Object.assign(result, pagination)
   }

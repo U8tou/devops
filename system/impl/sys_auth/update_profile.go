@@ -9,7 +9,7 @@ import (
 )
 
 // UpdateProfile 更新当前用户个人信息（仅允许昵称、邮箱、电话、性别、地址）
-func (m *SysAuthImpl) UpdateProfile(ctx context.Context, loginId string, nickName, email, phoneArea, phone string, sex int8, address string) error {
+func (m *SysAuthImpl) UpdateProfile(ctx context.Context, loginId string, nickName, email, phoneArea, phone string, sex int8, address *string) error {
 	userImpl := sysuser.Impl()
 	user, err := userImpl.Get(ctx, loginId)
 	if err != nil {
@@ -35,8 +35,8 @@ func (m *SysAuthImpl) UpdateProfile(ctx context.Context, loginId string, nickNam
 	if sex >= 1 && sex <= 3 {
 		upd["sex"] = sex
 	}
-	if address != "" {
-		upd["address"] = address
+	if address != nil {
+		upd["address"] = *address
 	}
 	if len(upd) == 0 {
 		return nil

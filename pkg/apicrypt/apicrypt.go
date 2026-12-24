@@ -18,7 +18,7 @@ const HeaderName = "X-Shh-Encrypted"
 // HeaderValue 头取值，为 "1" 时启用加解密流程
 const HeaderValue = "1"
 
-// LocalsEncResponse Fiber Locals 键：本响应需加密输出
+// LocalsEncResponse Echo context 键：本响应需加密输出
 const LocalsEncResponse = "shh_enc_response"
 
 type envelope struct {

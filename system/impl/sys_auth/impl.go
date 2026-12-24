@@ -3,6 +3,7 @@ package sysauth
 import (
 	"context"
 	"pkg/db"
+	"pkg/notify"
 	"system/model"
 
 	"sync"
@@ -40,7 +41,7 @@ type ISysAuthImpl interface {
 	// Login 登入
 	Login(ctx context.Context, args *model.LoginReq) (*model.LoginResp, error)
 	// RefreshToken 刷新Token（使用RefreshToken换取新的AccessToken）
-	RefreshToken(ctx context.Context, device string, refreshToken string) (*model.LoginResp, error)
+	RefreshToken(ctx context.Context, device string, refreshToken string) (*model.RefreshTokenResp, error)
 	// Info 登录信息
 	Info(ctx context.Context, loginId string) (*model.InfoResp, error)
 	// Logout 登出
@@ -48,9 +49,11 @@ type ISysAuthImpl interface {
 	// ChangePassword 修改密码
 	ChangePassword(ctx context.Context, loginId string, oldPassword string, newPassword string) error
 	// UpdateProfile 更新当前用户个人信息（昵称、邮箱、电话、性别、地址）
-	UpdateProfile(ctx context.Context, loginId string, nickName, email, phoneArea, phone string, sex int8, address string) error
+	UpdateProfile(ctx context.Context, loginId string, nickName, email, phoneArea, phone string, sex int8, address *string) error
 	// UpdateAvatar 更新当前用户头像地址
 	UpdateAvatar(ctx context.Context, loginId string, avatar string) error
 	// Register 用户注册（公开接口）
-	Register(ctx context.Context, userName string, password string) error
+	Register(ctx context.Context, userName, password, email, phoneArea, phone string) error
+	RecoveryChallenge(ctx context.Context, name, mode string) (notify.Challenge, error)
+	RecoverPassword(ctx context.Context, name string, challenge notify.Challenge, newPassword string) error
 }

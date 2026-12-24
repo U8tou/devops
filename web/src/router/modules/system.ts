@@ -27,6 +27,7 @@ export const systemRoutes: AppRouteRecord = {
           { title: '删除用户', authMark: 'sys:user:del' },
           { title: '导入用户', authMark: 'sys:user:import' },
           { title: '导出用户', authMark: 'sys:user:export' },
+          { title: '动态配置', authMark: 'sys:user:config' },
           { title: '绑定角色', authMark: 'sys:user:assign_role' },
           { title: '绑定部门', authMark: 'sys:user:assign_dept' },
           { title: '绑定岗位', authMark: 'sys:user:assign_post' }

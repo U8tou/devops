@@ -60,65 +60,109 @@ func cmpNodeVisual(a, b *FlowNode) int {
 	return strings.Compare(a.ID, b.ID)
 }
 
-// TopoOrderedNodes 拓扑序 + 同层按画布坐标（与 process-run-dialog.vue 一致）
+// cmpSiblingVisual 同一父节点下的兄弟节点：先从上到下，再从左到右（避免 X 略有偏差时下方节点抢先执行）。
+func cmpSiblingVisual(a, b *FlowNode) int {
+	ax, ay := a.Position.X, a.Position.Y
+	bx, by := b.Position.X, b.Position.Y
+	if ay != by {
+		if ay < by {
+			return -1
+		}
+		return 1
+	}
+	if ax != bx {
+		if ax < bx {
+			return -1
+		}
+		return 1
+	}
+	return strings.Compare(a.ID, b.ID)
+}
+
+// TopoOrderedNodes 先根后叶、从左到右、从上到下执行序（深度优先，整棵子树走完再进入下一兄弟分支）。
+// 子节点按画布坐标 cmpNodeVisual 排序；与并行分支可交错执行的 Kahn 拓扑序不同，避免 UAT 与 PROD 等兄弟分支穿插执行。
 func TopoOrderedNodes(nodes []FlowNode, edges []FlowEdge) []FlowNode {
 	byID := make(map[string]*FlowNode, len(nodes))
 	for i := range nodes {
 		byID[nodes[i].ID] = &nodes[i]
 	}
 	inc := make(map[string]int, len(nodes))
+	parents := make(map[string][]string, len(nodes))
 	for _, n := range nodes {
 		inc[n.ID] = 0
 	}
 	for _, e := range edges {
-		if _, ok := byID[e.Target]; ok {
-			inc[e.Target]++
+		if _, ok := byID[e.Target]; !ok {
+			continue
 		}
+		if _, ok := byID[e.Source]; !ok {
+			continue
+		}
+		inc[e.Target]++
+		parents[e.Target] = append(parents[e.Target], e.Source)
 	}
 	next := make(map[string][]string)
 	for _, e := range edges {
+		if _, ok := byID[e.Target]; !ok {
+			continue
+		}
+		if _, ok := byID[e.Source]; !ok {
+			continue
+		}
 		next[e.Source] = append(next[e.Source], e.Target)
 	}
 	for _, targets := range next {
 		sort.Slice(targets, func(i, j int) bool {
-			return cmpNodeVisual(byID[targets[i]], byID[targets[j]]) < 0
+			return cmpSiblingVisual(byID[targets[i]], byID[targets[j]]) < 0
 		})
 	}
 
-	var ready []*FlowNode
+	var roots []*FlowNode
 	for i := range nodes {
 		if inc[nodes[i].ID] == 0 {
-			ready = append(ready, &nodes[i])
+			roots = append(roots, &nodes[i])
 		}
 	}
-	sort.Slice(ready, func(i, j int) bool { return cmpNodeVisual(ready[i], ready[j]) < 0 })
+	sort.Slice(roots, func(i, j int) bool { return cmpNodeVisual(roots[i], roots[j]) < 0 })
 
+	visited := make(map[string]bool, len(nodes))
 	out := make([]FlowNode, 0, len(nodes))
-	processed := make(map[string]bool)
 
-	for len(ready) > 0 {
-		n := ready[0]
-		ready = ready[1:]
-		if processed[n.ID] {
-			continue
-		}
-		processed[n.ID] = true
-		out = append(out, *n)
-
-		for _, t := range next[n.ID] {
-			inc[t]--
-			if inc[t] == 0 {
-				if node := byID[t]; node != nil {
-					ready = append(ready, node)
-				}
+	parentsReady := func(id string) bool {
+		for _, p := range parents[id] {
+			if !visited[p] {
+				return false
 			}
 		}
-		sort.Slice(ready, func(i, j int) bool { return cmpNodeVisual(ready[i], ready[j]) < 0 })
+		return true
+	}
+
+	var stack []string
+	for i := len(roots) - 1; i >= 0; i-- {
+		stack = append(stack, roots[i].ID)
+	}
+
+	for len(stack) > 0 {
+		id := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if visited[id] || byID[id] == nil {
+			continue
+		}
+		if !parentsReady(id) {
+			continue
+		}
+		visited[id] = true
+		out = append(out, *byID[id])
+
+		children := next[id]
+		for i := len(children) - 1; i >= 0; i-- {
+			stack = append(stack, children[i])
+		}
 	}
 
 	var rest []FlowNode
 	for i := range nodes {
-		if !processed[nodes[i].ID] {
+		if !visited[nodes[i].ID] {
 			rest = append(rest, nodes[i])
 		}
 	}

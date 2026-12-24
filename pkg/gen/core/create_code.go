@@ -463,12 +463,12 @@ func buildApiJson(field Field) string {
 	return "`" + apiJson.Builder(" ") + "`"
 }
 
-// 构建查询的json
+// 构建 GET 列表查询参数的 query 标签
 func buildQueryJson(field Field) string {
 	if !field.Tag.Query {
 		return ""
 	}
-	jsonTag := fmt.Sprintf(`json:"%s"`, toLowerCamelCase(field.Name))
+	queryTag := fmt.Sprintf(`query:"%s"`, toLowerCamelCase(field.Name))
 
 	vTag := NewTag()
 	vTag.WithTag("omitempty")
@@ -490,16 +490,16 @@ func buildQueryJson(field Field) string {
 		validateTag = fmt.Sprintf(`validate:"%s"`, vTag.Builder(","))
 	}
 
-	apiJson := NewTag()
-	apiJson.WithTag(jsonTag)
+	apiTag := NewTag()
+	apiTag.WithTag(queryTag)
 	if field.Tag.Default != "" {
-		apiJson.WithTag(`default:"` + field.Tag.Default + `"`)
+		apiTag.WithTag(`default:"` + field.Tag.Default + `"`)
 	}
 	if validateTag != "" {
-		apiJson.WithTag(validateTag)
+		apiTag.WithTag(validateTag)
 	}
 
-	return "`" + apiJson.Builder(" ") + "`"
+	return "`" + apiTag.Builder(" ") + "`"
 }
 
 // 数据类型映射

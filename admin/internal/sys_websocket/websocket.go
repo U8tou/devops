@@ -3,44 +3,38 @@ package syswebsocket
 import (
 	"encoding/json"
 	"log/slog"
-	"pkg/errs"
+	"pkg/middleware"
+	r "pkg/resp"
 	wsclient "pkg/websocket"
+	"strings"
+	"unicode"
 
-	fiberws "github.com/gofiber/contrib/websocket"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gorilla/websocket"
+	"github.com/labstack/echo/v5"
 )
 
 const (
-	writeChanSize = 100
+	writeChanSize       = 100
+	maxWebSocketMsgSize = 32 << 10
+	maxUUIDLen          = 128
 )
 
-// Upgrader 返回 Fiber WebSocket 处理器
-func Upgrader() fiberws.Config {
-	return fiberws.Config{
-		RecoverHandler: func(conn *fiberws.Conn) {
-			if err := recover(); err != nil {
-				slog.Error("WebSocket panic", "err", err)
-			}
-		},
-	}
+var upgrader = websocket.Upgrader{
+	CheckOrigin: middleware.IsOriginAllowed,
 }
 
-// @Summary		WebSocket 全双工连接
-// @Description	建立 WebSocket 连接，支持服务端推送与客户端上报；需传 uuid 标识连接，通过 syswebsocket.SendMsg(uuid, tag, msg) 推送；客户端可发送文本/二进制，服务端会 echo 文本消息
-// @Tags			SysWebSocketApi
-// @Accept			json
-// @Produce		json
-// @Param			uuid	query		string	true	"连接标识，用于后续 SendMsg 定向推送"
-// @Success		101		{string}	string	"Switching Protocols，升级为 WebSocket"
-// @Failure		400		{string}	string	"uuid 为空或非 WebSocket 升级请求"
-// @Router			/sys_websocket [get]
-func Handler(conn *fiberws.Conn) {
-	uuid := conn.Query("uuid", "")
-	if uuid == "" {
-		_ = conn.WriteJSON(fiber.Map{"error": errs.New("uuid is required").Error()})
-		_ = conn.Close()
-		return
+// Handler WebSocket 全双工连接
+func Handler(c *echo.Context) error {
+	uuid := strings.TrimSpace(c.QueryParam("uuid"))
+	if !validClientID(uuid) {
+		return r.ErrBadRequest("uuid is required")
 	}
+
+	conn, err := upgrader.Upgrade(c.Response(), c.Request(), nil)
+	if err != nil {
+		return err
+	}
+	conn.SetReadLimit(maxWebSocketMsgSize)
 
 	client := &wsclient.Client{
 		ID:        uuid,
@@ -51,43 +45,50 @@ func Handler(conn *fiberws.Conn) {
 	defer func() {
 		close(client.WriteChan)
 		client.DelClient(uuid)
+		_ = conn.Close()
 		slog.Debug("WebSocket connection closed", "uuid", uuid)
 	}()
 
-	// 写协程：将 channel 中的消息发送给客户端
 	go func() {
 		for data := range client.WriteChan {
-			if err := conn.WriteMessage(fiberws.TextMessage, data); err != nil {
+			if err := conn.WriteMessage(websocket.TextMessage, data); err != nil {
 				return
 			}
 		}
 	}()
 
-	// 读循环：接收客户端消息（全双工）
 	for {
 		mt, msg, err := conn.ReadMessage()
 		if err != nil {
-			return
+			return nil
 		}
-		// 可根据 mt 和 msg 做业务处理，例如 echo、路由等
 		switch mt {
-		case fiberws.TextMessage:
+		case websocket.TextMessage:
 			slog.Debug("WebSocket recv text", "uuid", uuid, "msg", string(msg))
-			// 示例：可在此解析消息并响应
-			_ = conn.WriteMessage(fiberws.TextMessage, msg)
-		case fiberws.BinaryMessage:
+			_ = conn.WriteMessage(websocket.TextMessage, msg)
+		case websocket.BinaryMessage:
 			slog.Debug("WebSocket recv binary", "uuid", uuid)
-		case fiberws.PingMessage, fiberws.PongMessage:
-			// 由底层自动处理
-		case fiberws.CloseMessage:
-			return
+		case websocket.CloseMessage:
+			return nil
 		}
 	}
 }
 
-// SendMsg 向指定 WebSocket 客户端发送消息，非阻塞
+func validClientID(id string) bool {
+	if id == "" || len(id) > maxUUIDLen {
+		return false
+	}
+	for _, r := range id {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_' || r == '.' || r == ':' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
 func SendMsg(uuid string, tag string, msg string) {
-	payload, _ := json.Marshal(fiber.Map{
+	payload, _ := json.Marshal(map[string]any{
 		"event": "message",
 		"tag":   tag,
 		"data":  msg,

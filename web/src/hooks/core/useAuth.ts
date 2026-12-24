@@ -29,16 +29,10 @@
  * @author Art Design Pro Team
  */
 
-import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/store/modules/user'
 
-const userStore = useUserStore()
-
 export const useAuth = () => {
-  const { info } = storeToRefs(userStore)
-
-  // 用户按钮权限（接口返回的 buttons，如 ['sys:user:add', 'sys:user:edit']）
-  const userAuthList = info.value?.buttons ?? []
+  const userStore = useUserStore()
 
   /**
    * 检查是否拥有某权限标识（全部由后端返回的 buttons 来判断，不判断超级管理员）
@@ -46,7 +40,8 @@ export const useAuth = () => {
    * @returns 是否有权限
    */
   const hasAuth = (auth: string): boolean => {
-    return userAuthList.includes(auth)
+    // 用户信息刷新时会替换整个对象，缓存页面也要读取最新的权限列表。
+    return userStore.info?.buttons?.includes(auth) ?? false
   }
 
   return {

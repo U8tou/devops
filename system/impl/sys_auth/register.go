@@ -12,7 +12,10 @@ import (
 	"github.com/yitter/idgenerator-go/idgen"
 )
 
-func (m *SysAuthImpl) Register(ctx context.Context, userName string, password string) error {
+func (m *SysAuthImpl) Register(ctx context.Context, userName, password, email, phoneArea, phone string) error {
+	if phoneArea == "" {
+		phoneArea = "+86"
+	}
 	userImpl := sysuser.Impl()
 	existing, err := userImpl.GetByUserName(ctx, userName)
 	if err != nil {
@@ -47,9 +50,9 @@ func (m *SysAuthImpl) Register(ctx context.Context, userName string, password st
 		UserName:   userName,
 		NickName:   userName,
 		UserType:   userType,
-		Email:      "",
-		PhoneArea:  "+86",
-		Phone:      "",
+		Email:      email,
+		PhoneArea:  phoneArea,
+		Phone:      phone,
 		Sex:        3,
 		Avatar:     "",
 		Password:   hashedPwd,

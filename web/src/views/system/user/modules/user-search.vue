@@ -1,17 +1,30 @@
 <template>
   <ArtSearchBar
     ref="searchBarRef"
+    class="user-search"
     v-model="formData"
     :items="formItems"
     :rules="rules"
     @reset="handleReset"
     @search="handleSearch"
   >
+    <template #phone>
+      <PhoneNumberInput
+        v-model.trim="formData.phone"
+        v-model:area="formData.phoneArea"
+        :placeholder="$t('sys.user.phonePlaceholder')"
+        allow-all-areas
+        maxlength="20"
+        clearable
+      />
+    </template>
   </ArtSearchBar>
 </template>
 
 <script setup lang="ts">
   import { useI18n } from 'vue-i18n'
+  import PhoneNumberInput from '@/components/core/forms/PhoneNumberInput.vue'
+
   interface Props {
     modelValue: Record<string, any>
   }
@@ -47,6 +60,7 @@
     {
       label: t('sys.user.username'),
       key: 'userName',
+      span: 5,
       type: 'input',
       placeholder: t('sys.user.usernamePlaceholder'),
       clearable: true
@@ -54,12 +68,12 @@
     {
       label: t('sys.user.phone'),
       key: 'phone',
-      type: 'input',
-      props: { placeholder: t('sys.user.phonePlaceholder'), maxlength: '11' }
+      span: 5
     },
     {
       label: t('sys.user.email'),
       key: 'email',
+      span: 5,
       type: 'input',
       props: { placeholder: t('sys.user.emailPlaceholder') }
     },
@@ -106,13 +120,11 @@
 
   // 事件
   function handleReset() {
-    console.log('重置表单')
     emit('reset')
   }
 
   async function handleSearch() {
     await searchBarRef.value.validate()
     emit('search', formData.value)
-    console.log('表单数据', formData.value)
   }
 </script>

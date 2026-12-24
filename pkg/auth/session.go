@@ -9,6 +9,11 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// 会话、菜单和操作权限使用相同的有效期。
+func (m *AuthOpt) sessionTTL() time.Duration {
+	return time.Duration(m.refTokenTtl) * time.Second
+}
+
 // 設置Session (合并设置，保留未覆盖的字段)
 func (m *AuthOpt) SetSess(ctx context.Context, loginId string, mp map[string]any) error {
 	if len(mp) == 0 {
@@ -25,19 +30,19 @@ func (m *AuthOpt) SetSess(ctx context.Context, loginId string, mp map[string]any
 			return err
 		}
 		// 设置过期时间，与 refreshToken 一致
-		ttl := time.Duration(m.refTokenTtl) * time.Second
-		return m.rds.Expire(ctx, key, ttl).Err()
+		return m.rds.Expire(ctx, key, m.sessionTTL()).Err()
 	}
 	// 本地缓存 - 合并已有数据，TTL 与 refreshToken 一致
-	ttl := time.Duration(m.refTokenTtl) * time.Second
 	existing, has := m.cac.Get(key)
 	if has {
 		if existMap, ok := existing.(map[string]any); ok {
-			maps.Copy(existMap, mp)
-			mp = existMap
+			// 刷新权限时，其他请求可能正在读取旧会话。
+			merged := maps.Clone(existMap)
+			maps.Copy(merged, mp)
+			mp = merged
 		}
 	}
-	m.cac.Set(key, mp, ttl)
+	m.cac.Set(key, mp, m.sessionTTL())
 	return nil
 }
 
@@ -111,10 +116,11 @@ func (m *AuthOpt) DelSessField(ctx context.Context, loginId string, fields ...st
 	if !ok {
 		return nil
 	}
+	mp = maps.Clone(mp)
 	for _, f := range fields {
 		delete(mp, f)
 	}
-	m.cac.SetDefault(key, mp)
+	m.cac.Set(key, mp, m.sessionTTL())
 	return nil
 }
 

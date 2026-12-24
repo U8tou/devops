@@ -56,6 +56,8 @@ declare module 'qrcode.vue' {
 declare const __APP_VERSION__: string // 版本号
 
 interface ImportMetaEnv {
+  /** 当前发布版本，与 version.json 和 .env 中的 VITE_VERSION 保持一致 */
+  readonly VITE_VERSION: string
   /** 是否开启站内信（通知中心），默认 true */
   readonly VITE_ENABLE_SITE_MESSAGE?: string
   /** 是否开启聊天室，默认 true */

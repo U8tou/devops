@@ -23,7 +23,7 @@
 
   <ElMenuItem
     v-else-if="!item.meta.isHide"
-    :index="item.path || item.meta.title"
+    :index="getMenuExternalLink(item) ? undefined : item.path"
     @click="goPage(item)"
   >
     <ArtSvgIcon
@@ -47,7 +47,7 @@
 <script lang="ts" setup>
   import { computed, type PropType } from 'vue'
   import { AppRouteRecord } from '@/types/router'
-  import { handleMenuJump } from '@/utils/navigation'
+  import { getMenuExternalLink, openExternalLink } from '@/utils/navigation'
   import { formatMenuTitle } from '@/utils/router'
 
   const props = defineProps({
@@ -80,7 +80,8 @@
 
   const goPage = (item: AppRouteRecord) => {
     closeMenu()
-    handleMenuJump(item)
+    const link = getMenuExternalLink(item)
+    if (link) openExternalLink(link)
   }
 
   const closeMenu = () => {

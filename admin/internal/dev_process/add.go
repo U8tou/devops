@@ -10,12 +10,12 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
-func Add(c *fiber.Ctx) error {
+func Add(c *echo.Context) error {
 	var rq AddReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
@@ -42,7 +42,7 @@ func Add(c *fiber.Ctx) error {
 	args.UpdateBy = loginId
 	args.TagIds = rq.TagIds
 	impl := devimpl.Impl()
-	affect, err := impl.Add(c.Context(), &args)
+	affect, err := impl.Add(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

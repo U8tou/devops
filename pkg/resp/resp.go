@@ -1,9 +1,11 @@
 package resp
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
+	"net/http"
 	"pkg/apicrypt"
 	"pkg/conf"
 	"pkg/errs"
@@ -12,62 +14,65 @@ import (
 	"time"
 
 	"github.com/go-playground/validator/v10"
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // MyResp 统一响应结构
 // @Description 统一响应结构
 type MyResp struct {
-	Code      int    `json:"code"`           // 状态码
-	Msg       string `json:"msg"`            // 消息
-	Data      any    `json:"data,omitempty"` // 数据
-	Timestamp string `json:"timestamp"`      // 时间戳
+	Code      int    `json:"code"`
+	Msg       string `json:"msg"`
+	Data      any    `json:"data,omitempty"`
+	Timestamp string `json:"timestamp"`
 }
 
-func sendJSON(c *fiber.Ctx, httpStatus int, body *MyResp) error {
+func sendJSON(c *echo.Context, httpStatus int, body *MyResp) error {
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}
 	key := strings.TrimSpace(conf.App.EncryptKey)
 	if key != "" {
-		if v, ok := c.Locals(apicrypt.LocalsEncResponse).(bool); ok && v {
+		if v, ok := c.Get(apicrypt.LocalsEncResponse).(bool); ok && v {
 			enc, err := apicrypt.EncryptToEnvelopeJSON(raw, key)
 			if err != nil {
 				return err
 			}
-			c.Set(apicrypt.HeaderName, apicrypt.HeaderValue)
-			c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
-			return c.Status(httpStatus).Send(enc)
+			c.Response().Header().Set(apicrypt.HeaderName, apicrypt.HeaderValue)
+			c.Response().Header().Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+			return c.Blob(httpStatus, echo.MIMEApplicationJSON, enc)
 		}
 	}
-	return c.Status(httpStatus).JSON(body)
+	return c.JSON(httpStatus, body)
 }
 
-func Ok(c *fiber.Ctx) error {
+func Ok(c *echo.Context) error {
 	resp := &MyResp{
 		Code:      200,
 		Msg:       "success",
 		Timestamp: strconv.FormatInt(time.Now().Unix(), 10),
 	}
-	return sendJSON(c, fiber.StatusOK, resp)
+	return sendJSON(c, http.StatusOK, resp)
 }
 
-func Resp(c *fiber.Ctx, data any) error {
+func Resp(c *echo.Context, data any) error {
 	resp := &MyResp{
 		Code:      200,
 		Msg:       "success",
 		Data:      data,
 		Timestamp: strconv.FormatInt(time.Now().Unix(), 10),
 	}
-	return sendJSON(c, fiber.StatusOK, resp)
+	return sendJSON(c, http.StatusOK, resp)
 }
 
-func Error(c *fiber.Ctx, err error) error {
+func Error(c *echo.Context, err error) error {
+	if errors.Is(err, context.Canceled) {
+		return nil
+	}
 	var resp MyResp
 	resp.Timestamp = strconv.FormatInt(time.Now().Unix(), 10)
-	httpStatus := fiber.StatusOK
-	// 自定义错误
+	httpStatus := http.StatusOK
+
 	var errsErr *errs.Errs
 	if errors.As(err, &errsErr) {
 		resp.Code = errsErr.Code
@@ -78,24 +83,44 @@ func Error(c *fiber.Ctx, err error) error {
 		}
 		return sendJSON(c, httpStatus, &resp)
 	}
-	// 参数错误
+
 	var fieldError validator.ValidationErrors
 	if errors.As(err, &fieldError) {
-		resp.Code = fiber.ErrBadRequest.Code
-		resp.Msg = fiber.ErrBadRequest.Message
+		resp.Code = http.StatusBadRequest
+		resp.Msg = http.StatusText(http.StatusBadRequest)
 		resp.Data = fieldError.Error()
-		return sendJSON(c, fiber.StatusBadRequest, &resp)
+		return sendJSON(c, http.StatusBadRequest, &resp)
 	}
-	// 请求/响应异常
-	var fiberErr *fiber.Error
-	if errors.As(err, &fiberErr) {
-		resp.Code = fiberErr.Code
-		resp.Msg = fiberErr.Message
-		return sendJSON(c, fiberErr.Code, &resp)
+
+	var syntaxErr *json.SyntaxError
+	if errors.As(err, &syntaxErr) {
+		resp.Code = http.StatusBadRequest
+		resp.Msg = http.StatusText(http.StatusBadRequest)
+		return sendJSON(c, http.StatusBadRequest, &resp)
 	}
-	// 未知错误
+
+	var he *echo.HTTPError
+	if errors.As(err, &he) {
+		resp.Code = he.Code
+		if he.Message != "" {
+			resp.Msg = he.Message
+		} else {
+			resp.Msg = http.StatusText(he.Code)
+		}
+		return sendJSON(c, he.Code, &resp)
+	}
+
+	// Echo v5 内置 ErrNotFound 等实现 HTTPStatusCoder，但不是 *HTTPError
+	var statusCoder echo.HTTPStatusCoder
+	if errors.As(err, &statusCoder) {
+		code := statusCoder.StatusCode()
+		resp.Code = code
+		resp.Msg = http.StatusText(code)
+		return sendJSON(c, code, &resp)
+	}
+
 	log.Println("❌ 系统异常:", err.Error())
 	resp.Code = errs.ERR_SYS_DEFAULT.Code
 	resp.Msg = errs.ERR_SYS_DEFAULT.Msg
-	return sendJSON(c, fiber.StatusInternalServerError, &resp)
+	return sendJSON(c, http.StatusInternalServerError, &resp)
 }

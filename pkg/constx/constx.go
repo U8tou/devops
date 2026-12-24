@@ -3,19 +3,20 @@ package constx
 import (
 	"strconv"
 
-	"github.com/gofiber/fiber/v2"
+	"pkg/resp"
+
+	"github.com/labstack/echo/v5"
 )
 
-func SetLoginId(c *fiber.Ctx, loginId string) {
-	c.Locals("userID", loginId)
+func SetLoginId(c *echo.Context, loginId string) {
+	c.Set("userID", loginId)
 }
 
-func GetLoginId(c *fiber.Ctx) (int64, error) {
-	userIDAny := c.Locals("userID")
+func GetLoginId(c *echo.Context) (int64, error) {
+	userIDAny := c.Get("userID")
 	userID, ok := userIDAny.(string)
 	if !ok {
-		return 0, fiber.ErrUnauthorized
+		return 0, resp.ErrUnauthorized()
 	}
 	return strconv.ParseInt(userID, 10, 64)
-
 }

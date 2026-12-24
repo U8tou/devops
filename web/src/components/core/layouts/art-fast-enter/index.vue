@@ -66,6 +66,7 @@
   import type { FastEnterApplication, FastEnterQuickLink } from '@/types/config'
 
   defineOptions({ name: 'ArtFastEnter' })
+  const emit = defineEmits<{ 'open-changelog': [] }>()
 
   const router = useRouter()
   const popoverRef = ref()
@@ -100,6 +101,11 @@
    * @param application 应用配置对象
    */
   const handleApplicationClick = (application: FastEnterApplication): void => {
+    if (application.action) {
+      popoverRef.value?.hide()
+      emit(application.action)
+      return
+    }
     handleNavigate(application.routeName, application.link)
   }
 

@@ -2,13 +2,13 @@
  * v-auth 权限指令
  *
  * 基于当前用户的权限标识控制 DOM 的显示与隐藏。
- * 无对应权限时元素会从 DOM 中移除。
+ * 无对应权限时暂时隐藏元素，权限更新后可恢复显示。
  *
  * ## 主要功能
  *
  * - 权限验证 - 根据用户信息中的按钮权限（info.buttons）判断
- * - DOM 控制 - 无权限时移除元素，而非仅隐藏
- * - 响应式更新 - 权限变化时在 updated 阶段重新校验
+ * - DOM 控制 - 无权限时隐藏元素并保留节点
+ * - 响应式更新 - 用户按钮权限更新后立即重新校验
  *
  * ## 使用示例
  *
@@ -19,40 +19,47 @@
  *
  * ## 注意事项
  *
- * - 直接移除 DOM，不使用 v-if
+ * - 使用 display 控制显示，不使用 v-if
  * - 权限来源：用户信息中的 buttons 数组（接口 /api/sys_auth/info 返回）
  *
  * @module directives/auth
  * @author Art Design Pro Team
  */
 
-import { useUserStore } from '@/store/modules/user'
-import { App, Directive, DirectiveBinding } from 'vue'
+import { useAuth } from '@/hooks/core/useAuth'
+import { watchEffect, type App, type Directive } from 'vue'
 
-interface AuthBinding extends DirectiveBinding {
-  value: string
+interface AuthElementState {
+  update: (permission: string) => void
+  stopWatching: () => void
 }
 
-function checkAuthPermission(el: HTMLElement, binding: AuthBinding): void {
-  const userStore = useUserStore()
-  // 全部由后端返回的权限标识（buttons）来判断，不判断超级管理员
-  const userPermissions: string[] = userStore.info?.buttons ?? []
-  const hasPermission = userPermissions.includes(binding.value)
+const authElementStates = new WeakMap<HTMLElement, AuthElementState>()
 
-  if (!hasPermission) {
-    removeElement(el)
+const authDirective: Directive<HTMLElement, string> = {
+  mounted(el, binding) {
+    const { hasAuth } = useAuth()
+    const originalDisplay = el.style.display
+    let permission = binding.value
+    // 保留节点，权限返回或被撤销时同步显示状态。
+    const apply = () => {
+      el.style.display = hasAuth(permission) ? originalDisplay : 'none'
+    }
+    authElementStates.set(el, {
+      stopWatching: watchEffect(apply),
+      update(value) {
+        permission = value
+        apply()
+      }
+    })
+  },
+  updated(el, binding) {
+    authElementStates.get(el)?.update(binding.value)
+  },
+  unmounted(el) {
+    authElementStates.get(el)?.stopWatching()
+    authElementStates.delete(el)
   }
-}
-
-function removeElement(el: HTMLElement): void {
-  if (el.parentNode) {
-    el.parentNode.removeChild(el)
-  }
-}
-
-const authDirective: Directive = {
-  mounted: checkAuthPermission,
-  updated: checkAuthPermission
 }
 
 export function setupAuthDirective(app: App): void {

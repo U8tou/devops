@@ -2,6 +2,10 @@ import request from '@/utils/http'
 
 // ==================== 用户管理接口 ====================
 
+export function fetchUpdateRegistration(allowRegister: boolean) {
+  return request.put<void>({ url: '/api/sys_conf/edit', data: { allowRegister } })
+}
+
 /**
  * 获取用户列表（分页）（对应 /sys_user/list）
  * @param params 搜索参数

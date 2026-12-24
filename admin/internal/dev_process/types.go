@@ -1,11 +1,11 @@
 package dev_process
 
 type ListReq struct {
-	Current int    `json:"current" default:"1" validate:"required,min=1,max=999999"`
-	Size    int    `json:"size" default:"20" validate:"required,min=1,max=999999"`
-	Id      string `json:"id"`
-	Code    string `json:"code"`
-	Remark  string `json:"remark"`
+	Current int    `query:"current" default:"1" validate:"required,min=1,max=999999"`
+	Size    int    `query:"size" default:"20" validate:"required,min=1,max=999999"`
+	Id      string `query:"id"`
+	Code    string `query:"code"`
+	Remark  string `query:"remark"`
 	// tagIds 逗号分隔的标签 id；与 tagOther 组合为 OR 筛选
 	TagIds string `query:"tagIds"`
 	// tagOther 为 1/true 时包含「孤儿标签」关联的流程
@@ -40,7 +40,7 @@ type TagItem struct {
 }
 
 type GetReq struct {
-	Id string `json:"id" validate:"required,number"`
+	Id string `query:"id" validate:"required,number"`
 }
 
 type GetResp struct {

@@ -1,12 +1,12 @@
 package sysauth
 
 import (
-	"pkg/conf"
 	"pkg/constx"
+	"pkg/middleware"
 	r "pkg/resp"
 	sysauth "system/impl/sys_auth"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统认证_登出
@@ -16,15 +16,15 @@ import (
 // @Accept			json
 // @Produce		json
 // @Router			/sys_auth/logout [post]
-func Logout(c *fiber.Ctx) error {
-	token := c.Get(conf.Auth.TokenName)
+func Logout(c *echo.Context) error {
+	token := middleware.RequestToken(c)
 	if token == "" {
-		return fiber.ErrUnauthorized
+		return r.ErrUnauthorized()
 	}
-	device := c.Get("X-Device", "web")
+	device := middleware.ClientDevice(c)
 	_, _ = constx.GetLoginId(c)
 	impl := sysauth.Impl()
-	if err := impl.Logout(c.Context(), device, token); err != nil {
+	if err := impl.Logout(c.Request().Context(), device, token); err != nil {
 		return err
 	}
 	return r.Ok(c)

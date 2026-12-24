@@ -3,6 +3,8 @@ import { useSettingStore } from '@/store/modules/setting'
 import { Router } from 'vue-router'
 import NProgress from 'nprogress'
 import { useCommon } from '@/hooks/core/useCommon'
+import { setWorktab } from '@/utils/navigation'
+import { setPageTitle } from '@/utils/router'
 import { loadingService } from '@/utils/ui'
 import { getPendingLoading, resetPendingLoading } from './beforeEach'
 
@@ -10,8 +12,13 @@ import { getPendingLoading, resetPendingLoading } from './beforeEach'
 export function setupAfterEachGuard(router: Router) {
   const { scrollToTop } = useCommon()
 
-  router.afterEach(() => {
-    scrollToTop()
+  router.afterEach((to, _from, failure) => {
+    // 快速切换时，取消或重复的导航不应留下标签页或覆盖当前页面标题。
+    if (!failure) {
+      setWorktab(to)
+      setPageTitle(to)
+      scrollToTop()
+    }
 
     // 关闭进度条
     const settingStore = useSettingStore()

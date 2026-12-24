@@ -154,8 +154,8 @@ export class RouteTransformer {
     if (route.meta?.isIframe) {
       this.handleIframeRoute(converted, route, 0)
     } else if (children?.length) {
-      // 有子路由：使用空白布局占位，不使用完整 Layout
-      converted.component = this.componentLoader.loadBlankView()
+      // 目录不挂载 RouterView，让根布局的 KeepAlive 直接缓存叶子页面。
+      // 否则每个已缓存的占位组件都会随路由切换重复挂载当前页面。
       converted.children = children.map((child) => this.transform(child, 1))
     } else {
       // 无子路由：直接使用页面组件

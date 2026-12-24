@@ -54,6 +54,7 @@ export const useSettingStore = defineStore(
     const menuOpenWidth = ref(SETTING_DEFAULT_CONFIG.menuOpenWidth)
     /** 菜单是否展开 */
     const menuOpen = ref(SETTING_DEFAULT_CONFIG.menuOpen)
+    const menuPinned = ref(SETTING_DEFAULT_CONFIG.menuPinned)
     /** 双菜单是否显示文本 */
     const dualMenuShowText = ref(SETTING_DEFAULT_CONFIG.dualMenuShowText)
 
@@ -380,6 +381,7 @@ export const useSettingStore = defineStore(
       pageTransition,
       tabStyle,
       menuOpen,
+      menuPinned,
       refresh,
       watermarkVisible,
       customRadius,
@@ -425,7 +427,9 @@ export const useSettingStore = defineStore(
   {
     persist: {
       key: 'setting',
-      storage: localStorage
+      storage: localStorage,
+      // 布局由 @/config/setting.ts 配置，菜单风格允许通过设置面板调整。
+      omit: ['menuType']
     }
   }
 )

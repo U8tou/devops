@@ -8,7 +8,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		岗位_详情
@@ -20,14 +20,14 @@ import (
 // @Param			id	query		GetReq	true	"ID"
 // @Success		200	{object}	r.MyResp{data=GetResp}
 // @Router			/sys_post/get [get]
-func Get(c *fiber.Ctx) error {
+func Get(c *echo.Context) error {
 	var rq GetReq
-	rq.Id = c.Query("id")
+	rq.Id = c.QueryParam("id")
 	if err := validator.Struct(rq); err != nil {
 		return errs.Args(err)
 	}
 	impl := syspost.Impl()
-	row, err := impl.Get(c.Context(), rq.Id)
+	row, err := impl.Get(c.Request().Context(), rq.Id)
 	if err != nil {
 		return err
 	}

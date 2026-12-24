@@ -9,7 +9,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
     "pkg/tools/datacv"
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		{{.StructDoc}}_新增
@@ -22,14 +22,13 @@ import (
 // @Success		200		{object}	resp.MyResp{data=AddReq}	"Success"
 // @Failure		500		{object}	resp.MyResp					"Failure"
 // @Router			/{{.ModulePath}}/add [post]
-func Add(c *fiber.Ctx) error {
+func Add(c *echo.Context) error {
 	// 请求
 	var rq AddReq
-	err := c.BodyParser(&rq)
-	if err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
-	err = validator.Struct(rq)
+	err := validator.Struct(rq)
 	if err != nil {
 		return err
 	}
@@ -60,7 +59,7 @@ func Add(c *fiber.Ctx) error {
 {{- end}}
 {{- end}}
 	var i{{.StructName}}Impl = {{toAllLower .StructName}}.Impl()
-	affect, err := i{{.StructName}}Impl.Add(c.Context(), &args)
+	affect, err := i{{.StructName}}Impl.Add(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

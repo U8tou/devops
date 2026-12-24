@@ -3,7 +3,9 @@ package alog
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/fatih/color"
 	"github.com/tidwall/gjson"
@@ -27,6 +29,34 @@ type myWriter struct {
 	ToStdOut bool
 }
 
+// formatConsoleMsg 将 slog 结构化字段（如 Echo 的 address）拼入控制台 msg。
+func formatConsoleMsg(raw string, msg gjson.Result) string {
+	text := msg.Str
+	// Echo StartConfig 用 "address" 记录监听地址
+	if addr := gjson.Get(raw, "address"); addr.Exists() {
+		text += " " + addr.Str
+	}
+	// 其余非标准字段一并展示，避免结构化信息丢失
+	known := map[string]struct{}{
+		"data": {}, "level": {}, "time": {}, "msg": {}, "source": {},
+		"source.file": {}, "source.function": {}, "_timestamp": {},
+		"address": {},
+	}
+	var extras []string
+	gjson.Parse(raw).ForEach(func(key, value gjson.Result) bool {
+		k := key.Str
+		if _, skip := known[k]; skip || !value.Exists() {
+			return true
+		}
+		extras = append(extras, fmt.Sprintf("%s=%v", k, value.Value()))
+		return true
+	})
+	if len(extras) > 0 {
+		text += " [" + strings.Join(extras, ", ") + "]"
+	}
+	return text
+}
+
 // Write 实现io.Writer接口的Write方法
 func (rw *myWriter) Write(p []byte) (n int, err error) {
 	// 是否输出到控制台
@@ -34,6 +64,7 @@ func (rw *myWriter) Write(p []byte) (n int, err error) {
 		lg := string(p)
 		// 控制台打印
 		res := gjson.GetMany(lg, "data", "level", "time", "msg", "source.file")
+		msg := formatConsoleMsg(lg, res[3])
 		// 输出控制器
 		var logFunc func(format string, a ...any)
 		switch res[1].Str {
@@ -50,7 +81,7 @@ func (rw *myWriter) Write(p []byte) (n int, err error) {
 			logFunc("[alog] [%s]  %s %s [%s]\n - %s\n",
 				res[1].Str,
 				res[2].Str,
-				res[3].Str,
+				msg,
 				res[4].Str,
 				res[0].Raw,
 			)
@@ -58,7 +89,7 @@ func (rw *myWriter) Write(p []byte) (n int, err error) {
 			logFunc("[alog] [%s]  %s %s [%s]\n",
 				res[1].Str,
 				res[2].Str,
-				res[3].Str,
+				msg,
 				res[4].Str,
 			)
 		}

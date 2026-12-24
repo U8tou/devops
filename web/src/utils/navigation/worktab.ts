@@ -35,7 +35,7 @@ import { useCommon } from '@/hooks/core/useCommon'
 export const setWorktab = (to: RouteLocationNormalized): void => {
   const worktabStore = useWorktabStore()
   const { meta, path, name, params, query } = to
-  if (!meta.isHideTab) {
+  if (path !== '/' && !meta.isHideTab) {
     // 如果是 iframe 页面，则特殊处理工作标签页
     if (isIframe(path)) {
       const iframeRoute = IframeRouteManager.getInstance().findByPath(to.path)

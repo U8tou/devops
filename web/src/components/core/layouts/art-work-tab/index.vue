@@ -2,15 +2,17 @@
 <template>
   <div
     v-if="showWorkTab"
-    class="box-border flex-b w-full px-5 mb-3 select-none max-sm:px-[15px]"
+    class="art-work-tab box-border flex-b w-full px-5 select-none max-sm:px-[15px]"
     :class="[
+      tabStyle === 'tab-card' || tabStyle === 'tab-google' ? 'bg-box mb-5 max-sm:mb-3' : 'mb-3',
       tabStyle === 'tab-card' ? 'py-1 border-b border-[var(--art-card-border)]' : '',
-      tabStyle === 'tab-google' ? 'pt-1 pb-0 border-b border-[var(--art-card-border)]' : ''
+      tabStyle === 'tab-google' ? 'pt-1 pb-0 border-b border-[var(--art-card-border)]' : '',
+      { 'is-boxed-container': containerWidth === ContainerWidthEnum.BOXED }
     ]"
   >
     <div class="w-full overflow-hidden" ref="scrollRef">
       <ul
-        class="float-left whitespace-nowrap !bg-transparent flex"
+        class="relative float-left whitespace-nowrap !bg-transparent flex"
         :class="[tabStyle === 'tab-google' ? 'pl-1' : '']"
         ref="tabsRef"
         :style="{
@@ -85,6 +87,7 @@
 
 <script setup lang="ts">
   import { computed, onMounted, ref, watch, nextTick, onUnmounted } from 'vue'
+  import { useResizeObserver } from '@vueuse/core'
   import { LocationQueryRaw, useRoute, useRouter } from 'vue-router'
   import { useI18n } from 'vue-i18n'
   import { storeToRefs } from 'pinia'
@@ -93,6 +96,7 @@
   import { useUserStore } from '@/store/modules/user'
   import { formatMenuTitle } from '@/utils/router'
   import { useSettingStore } from '@/store/modules/setting'
+  import { ContainerWidthEnum } from '@/enums/appEnum'
   import { MenuItemType } from '../../others/art-menu-right/index.vue'
   import { useCommon } from '@/hooks/core/useCommon'
   import { WorkTab } from '@/types'
@@ -120,7 +124,7 @@
   const router = useRouter()
   const { currentRoute } = router
   const settingStore = useSettingStore()
-  const { tabStyle, showWorkTab } = storeToRefs(settingStore)
+  const { tabStyle, showWorkTab, containerWidth } = storeToRefs(settingStore)
 
   // DOM 引用
   const scrollRef = ref<HTMLElement | null>(null)
@@ -232,78 +236,30 @@
       }, 250)
     }
 
-    const getCurrentTabElement = (): HTMLElement | null => {
-      return document.getElementById(`scroll-li-${activeTabIndex.value}`)
-    }
-
-    const calculateScrollPosition = () => {
+    // 标签位置以列表自身为原点，侧栏缩放时只需按可用宽度调整滚动距离。
+    const autoPositionTab = () => {
       if (!scrollRef.value || !tabsRef.value) return
 
-      const scrollWidth = scrollRef.value.offsetWidth
-      const ulWidth = tabsRef.value.offsetWidth
-      const curTabEl = getCurrentTabElement()
-
-      if (!curTabEl) return
-
-      const { offsetLeft, clientWidth } = curTabEl
-      const curTabRight = offsetLeft + clientWidth
-      const targetLeft = scrollWidth - curTabRight
-
-      return {
-        scrollWidth,
-        ulWidth,
-        offsetLeft,
-        clientWidth,
-        curTabRight,
-        targetLeft
-      }
-    }
-
-    const autoPositionTab = () => {
-      const positions = calculateScrollPosition()
-      if (!positions) return
-
-      const { scrollWidth, ulWidth, offsetLeft, curTabRight, targetLeft } = positions
-
-      if (
-        (offsetLeft > Math.abs(scrollState.value.translateX) && curTabRight <= scrollWidth) ||
-        (scrollState.value.translateX < targetLeft && targetLeft < 0)
-      ) {
-        return
-      }
-
-      requestAnimationFrame(() => {
-        if (curTabRight > scrollWidth) {
-          scrollState.value.translateX = Math.max(targetLeft - 6, scrollWidth - ulWidth)
-        } else if (offsetLeft < Math.abs(scrollState.value.translateX)) {
-          scrollState.value.translateX = -offsetLeft
+      const width = scrollRef.value.clientWidth
+      const maxOffset = Math.max(0, tabsRef.value.offsetWidth - width)
+      let offset = Math.min(maxOffset, -scrollState.value.translateX)
+      const current = tabsRef.value.children[activeTabIndex.value] as HTMLElement | undefined
+      if (current) {
+        const right = current.offsetLeft + current.offsetWidth
+        if (current.offsetLeft < offset) {
+          offset = current.offsetLeft
+        } else if (right > offset + width) {
+          offset = Math.min(maxOffset, right - width + 6)
         }
-      })
+      }
+      scrollState.value.translateX = -offset
     }
 
-    const adjustPositionAfterClose = () => {
-      const positions = calculateScrollPosition()
-      if (!positions) return
-
-      const { scrollWidth, ulWidth, offsetLeft, clientWidth } = positions
-      const curTabLeft = offsetLeft + clientWidth
-
-      requestAnimationFrame(() => {
-        scrollState.value.translateX = curTabLeft > scrollWidth ? scrollWidth - ulWidth : 0
-      })
-    }
-
-    return {
-      setTransition,
-      autoPositionTab,
-      adjustPositionAfterClose
-    }
+    return { setTransition, autoPositionTab }
   }
 
   // 事件处理逻辑
   const useEventHandlers = () => {
-    const { setTransition, adjustPositionAfterClose } = useScrolling()
-
     const handleWheelScroll = (event: WheelEvent) => {
       if (!scrollRef.value || !tabsRef.value) return
 
@@ -363,13 +319,12 @@
 
     return {
       setupEventListeners,
-      cleanupEventListeners,
-      adjustPositionAfterClose
+      cleanupEventListeners
     }
   }
 
   // 标签页操作逻辑
-  const useTabOperations = (adjustPositionAfterClose: () => void) => {
+  const useTabOperations = () => {
     const clickTab = (item: WorkTab) => {
       router.push({
         path: item.path,
@@ -389,10 +344,6 @@
       }
 
       closeActions[type]?.()
-
-      setTimeout(() => {
-        adjustPositionAfterClose()
-      }, 100)
     }
 
     const showMenu = (e: MouseEvent, path?: string) => {
@@ -406,7 +357,7 @@
       const { key } = item
 
       if (key === 'refresh') {
-        useCommon().refresh()
+        void useCommon().refreshPage()
         return
       }
 
@@ -444,10 +395,10 @@
   // 组合所有逻辑
   const { menuItems } = useContextMenu()
   const { setTransition, autoPositionTab } = useScrolling()
-  const { setupEventListeners, cleanupEventListeners, adjustPositionAfterClose } =
-    useEventHandlers()
-  const { clickTab, closeWorktab, showMenu, handleSelect } =
-    useTabOperations(adjustPositionAfterClose)
+  const { setupEventListeners, cleanupEventListeners } = useEventHandlers()
+  const { clickTab, closeWorktab, showMenu, handleSelect } = useTabOperations()
+
+  useResizeObserver([scrollRef, tabsRef], autoPositionTab)
 
   // 生命周期
   onMounted(() => {
@@ -465,7 +416,8 @@
     () => {
       setTransition()
       autoPositionTab()
-    }
+    },
+    { flush: 'post' }
   )
 
   watch(
@@ -480,6 +432,18 @@
 </script>
 
 <style scoped>
+  .art-work-tab.is-boxed-container {
+    padding-right: max(20px, calc((100% - 1200px) / 2));
+    padding-left: max(20px, calc((100% - 1200px) / 2));
+  }
+
+  @media (width <= 640px) {
+    .art-work-tab.is-boxed-container {
+      padding-right: 15px;
+      padding-left: 15px;
+    }
+  }
+
   .google-tab.activ-tab {
     color: var(--theme-color) !important;
     background-color: var(--el-color-primary-light-9) !important;

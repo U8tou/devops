@@ -1,15 +1,11 @@
 <!-- 设置操作按钮 -->
 <template>
-  <div
-    class="mt-10 flex gap-8 border-t border-[var(--default-border)] bg-[var(--art-bg-color)] pt-5"
-  >
-    <ElButton type="primary" class="flex-1 !h-8" @click="handleCopyConfig">
-      {{ $t('setting.actions.copyConfig') }}
-    </ElButton>
-    <ElButton type="danger" plain class="flex-1 !h-8" @click="handleResetConfig">
-      {{ $t('setting.actions.resetConfig') }}
-    </ElButton>
-  </div>
+  <ElButton type="primary" class="flex-1" @click="handleCopyConfig">
+    {{ $t('setting.actions.copyConfig') }}
+  </ElButton>
+  <ElButton type="danger" plain class="flex-1" @click="handleResetConfig">
+    {{ $t('setting.actions.resetConfig') }}
+  </ElButton>
 </template>
 
 <script setup lang="ts">
@@ -64,6 +60,7 @@
     { comment: '菜单类型', key: 'menuType', enumMap: ENUM_MAPS.menuType },
     { comment: '菜单展开宽度', key: 'menuOpenWidth' },
     { comment: '菜单是否展开', key: 'menuOpen' },
+    { comment: '是否固定侧边菜单', key: 'menuPinned' },
     { comment: '双菜单是否显示文本', key: 'dualMenuShowText' },
     { comment: '系统主题类型', key: 'systemThemeType', enumMap: ENUM_MAPS.systemTheme },
     { comment: '系统主题模式', key: 'systemThemeMode', enumMap: ENUM_MAPS.systemTheme },
@@ -170,6 +167,7 @@
       settingStore.switchMenuLayouts(config.menuType)
       settingStore.setMenuOpenWidth(config.menuOpenWidth)
       settingStore.setMenuOpen(config.menuOpen)
+      settingStore.menuPinned = config.menuPinned
       settingStore.setDualMenuShowText(config.dualMenuShowText)
 
       // 主题相关 - 使用 switchThemeStyles 确保正确处理 AUTO 模式

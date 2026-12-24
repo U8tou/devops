@@ -7,7 +7,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统角色_分配菜单权限
@@ -20,10 +20,10 @@ import (
 // @Success		200		{object}	r.MyResp{data=AssignMenuResp}	"Success"
 // @Failure		500		{object}	r.MyResp							"Failure"
 // @Router			/sys_role/assign_menu [post]
-func AssignMenu(c *fiber.Ctx) error {
+func AssignMenu(c *echo.Context) error {
 	// 请求
 	var rq AssignMenuReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	err := validator.Struct(rq)
@@ -32,7 +32,7 @@ func AssignMenu(c *fiber.Ctx) error {
 	}
 	// 处理
 	var iSysRoleImpl = sysrole.Impl()
-	affect, err := iSysRoleImpl.AssignMenu(c.Context(), datacv.StrToInt(rq.RoleId), datacv.StrSliceToInt64Slice(rq.MenuIds), rq.MenuLinkage)
+	affect, err := iSysRoleImpl.AssignMenu(c.Request().Context(), datacv.StrToInt(rq.RoleId), datacv.StrSliceToInt64Slice(rq.MenuIds), rq.MenuLinkage)
 	if err != nil {
 		return err
 	}

@@ -7,7 +7,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统用户_重置密码
@@ -20,9 +20,9 @@ import (
 // @Success		200		{object}	r.MyResp{data=ResetPasswordResp}	"Success"
 // @Failure		500		{object}	r.MyResp								"Failure"
 // @Router			/sys_user/reset_pwd [post]
-func ResetPassword(c *fiber.Ctx) error {
+func ResetPassword(c *echo.Context) error {
 	var rq ResetPasswordReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
@@ -30,10 +30,9 @@ func ResetPassword(c *fiber.Ctx) error {
 	}
 
 	iSysUserImpl := sysuser.Impl()
-	affect, err := iSysUserImpl.ResetPassword(c.Context(), datacv.StrToInt(rq.UserId), rq.Password)
+	affect, err := iSysUserImpl.ResetPassword(c.Request().Context(), datacv.StrToInt(rq.UserId), rq.Password)
 	if err != nil {
 		return err
 	}
 	return r.Resp(c, ResetPasswordResp{Affect: datacv.IntToStr(affect)})
 }
-

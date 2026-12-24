@@ -1,71 +1,70 @@
 package middleware
 
 import (
+	"bytes"
+	"io"
+	"net/http"
 	"strings"
 
 	"pkg/apicrypt"
 	"pkg/conf"
+	"pkg/resp"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // ApiCrypto 处理 X-Shh-Encrypted 约定：解密请求体、标记响应需加密（实际加密在 pkg/resp 写入时完成）
-func ApiCrypto() fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		passphrase := strings.TrimSpace(conf.App.EncryptKey)
-		if shouldSkipApiCrypto(c.Path()) {
-			return c.Next()
-		}
-
-		clientWants := c.Get(apicrypt.HeaderName) == apicrypt.HeaderValue
-		serverOn := passphrase != ""
-		needEncResp := serverOn && clientWants
-		if needEncResp {
-			c.Locals(apicrypt.LocalsEncResponse, true)
-		}
-
-		if !serverOn {
-			return c.Next()
-		}
-
-		if clientWants {
-			ct := strings.ToLower(string(c.Request().Header.ContentType()))
-			if strings.Contains(ct, "multipart/form-data") {
-				return c.Next()
+func ApiCrypto() echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			passphrase := strings.TrimSpace(conf.App.EncryptKey)
+			if IsStreamingRoute(c) {
+				return next(c)
 			}
-			if hasJSONBody(c) && len(c.Body()) > 0 {
-				plain, err := apicrypt.DecryptEnvelopeToPlain(c.Body(), passphrase)
-				if err != nil {
-					return fiber.NewError(fiber.StatusBadRequest, "invalid encrypted body")
+
+			clientWants := c.Request().Header.Get(apicrypt.HeaderName) == apicrypt.HeaderValue
+			serverOn := passphrase != ""
+			if serverOn && clientWants {
+				c.Set(apicrypt.LocalsEncResponse, true)
+			}
+
+			if !serverOn {
+				return next(c)
+			}
+
+			if clientWants {
+				ct := strings.ToLower(c.Request().Header.Get(echo.HeaderContentType))
+				if strings.Contains(ct, "multipart/form-data") {
+					return next(c)
 				}
-				c.Request().SetBodyRaw(plain)
-				c.Request().Header.SetContentType(fiber.MIMEApplicationJSON)
+				if hasJSONBody(c) {
+					body, err := io.ReadAll(c.Request().Body)
+					if err != nil {
+						return err
+					}
+					if len(body) > 0 {
+						plain, err := apicrypt.DecryptEnvelopeToPlain(body, passphrase)
+						if err != nil {
+							return resp.ErrBadRequest("invalid encrypted body")
+						}
+						c.Request().Body = io.NopCloser(bytes.NewReader(plain))
+						c.Request().ContentLength = int64(len(plain))
+						c.Request().Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+					}
+				}
 			}
-		}
 
-		return c.Next()
+			return next(c)
+		}
 	}
 }
 
-func hasJSONBody(c *fiber.Ctx) bool {
-	switch c.Method() {
-	case fiber.MethodPost, fiber.MethodPut, fiber.MethodPatch, fiber.MethodDelete:
+func hasJSONBody(c *echo.Context) bool {
+	switch c.Request().Method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 	default:
 		return false
 	}
-	ct := strings.ToLower(string(c.Request().Header.ContentType()))
-	return strings.Contains(ct, fiber.MIMEApplicationJSON) || strings.Contains(ct, "application/json")
-}
-
-func shouldSkipApiCrypto(path string) bool {
-	if strings.Contains(path, "/sys_websocket") || strings.Contains(path, "/sys_sse") {
-		return true
-	}
-	if strings.Contains(path, "/dev_process/run_stream") {
-		return true
-	}
-	if strings.Contains(path, "/sys_im/chat") {
-		return true
-	}
-	return false
+	ct := strings.ToLower(c.Request().Header.Get(echo.HeaderContentType))
+	return strings.Contains(ct, echo.MIMEApplicationJSON) || strings.Contains(ct, "application/json")
 }

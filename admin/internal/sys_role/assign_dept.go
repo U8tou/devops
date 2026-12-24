@@ -7,7 +7,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统角色_分配部门权限
@@ -20,10 +20,10 @@ import (
 // @Success		200		{object}	r.MyResp{data=AssignDeptResp}	"Success"
 // @Failure		500		{object}	r.MyResp							"Failure"
 // @Router			/sys_role/assign_dept [post]
-func AssignDept(c *fiber.Ctx) error {
+func AssignDept(c *echo.Context) error {
 	// 请求
 	var rq AssignDeptReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	err := validator.Struct(rq)
@@ -32,7 +32,7 @@ func AssignDept(c *fiber.Ctx) error {
 	}
 	// 处理
 	var iSysRoleImpl = sysrole.Impl()
-	affect, err := iSysRoleImpl.AssignDept(c.Context(), datacv.StrToInt(rq.RoleId), datacv.StrSliceToInt64Slice(rq.DeptIds), rq.DeptLinkage)
+	affect, err := iSysRoleImpl.AssignDept(c.Request().Context(), datacv.StrToInt(rq.RoleId), datacv.StrSliceToInt64Slice(rq.DeptIds), rq.DeptLinkage)
 	if err != nil {
 		return err
 	}

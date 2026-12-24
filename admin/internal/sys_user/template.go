@@ -2,9 +2,10 @@ package sysuser
 
 import (
 	"bytes"
+	"net/http"
 	"pkg/tools/excel"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // 用户导入/导出 Excel 表头（仅基础信息），与模板、导入共用（含密码列）
@@ -42,7 +43,7 @@ var userExportColWidths = []float64{
 // @Produce		octet-stream
 // @Success		200	{file}	file	"用户导入模板.xlsx"
 // @Router			/sys_user/template [get]
-func Template(c *fiber.Ctx) error {
+func Template(c *echo.Context) error {
 	rows := [][]string{userTemplateExampleRow}
 	f, err := excel.WriteSheet(UserExcelHeaders, rows)
 	if err != nil {
@@ -55,7 +56,7 @@ func Template(c *fiber.Ctx) error {
 	if err := f.Write(&buf); err != nil {
 		return err
 	}
-	c.Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	c.Set("Content-Disposition", `attachment; filename="用户导入模板.xlsx"`)
-	return c.Send(buf.Bytes())
+	c.Response().Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	c.Response().Header().Set("Content-Disposition", `attachment; filename="用户导入模板.xlsx"`)
+	return c.Blob(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buf.Bytes())
 }

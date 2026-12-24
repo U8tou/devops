@@ -9,7 +9,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 type EditEnvReq struct {
@@ -21,9 +21,9 @@ type EditEnvResp struct {
 	Affect string `json:"affect"`
 }
 
-func EditEnv(c *fiber.Ctx) error {
+func EditEnv(c *echo.Context) error {
 	var rq EditEnvReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
@@ -41,7 +41,7 @@ func EditEnv(c *fiber.Ctx) error {
 		return err
 	}
 	impl := devimpl.Impl()
-	existing, err := impl.Get(c.Context(), rq.Id)
+	existing, err := impl.Get(c.Request().Context(), rq.Id)
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func EditEnv(c *fiber.Ctx) error {
 	if err := datapermctx.CheckCreateByWith(c, loginId, isRoot, existing.CreateBy); err != nil {
 		return err
 	}
-	affect, err := impl.EditEnv(c.Context(), datacv.StrToInt(rq.Id), raw, loginId)
+	affect, err := impl.EditEnv(c.Request().Context(), datacv.StrToInt(rq.Id), raw, loginId)
 	if err != nil {
 		return err
 	}

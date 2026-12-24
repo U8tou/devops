@@ -232,10 +232,40 @@ html.dark .el-card {
   }
 }
 
-// 全局抽屉内容：统一上下内边距为 0
-.el-drawer__body {
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
+.el-drawer > .el-drawer__body {
+  padding-block: 0;
+}
+
+// 首页认证抽屉由表单自行布局，其他抽屉固定标题和操作栏。
+.el-drawer:not(.home-login-drawer) {
+  max-width: 100%;
+  line-height: 1.5;
+
+  > .el-drawer__header {
+    flex-shrink: 0;
+    padding: var(--el-drawer-padding-primary);
+    margin-bottom: 0;
+  }
+
+  > .el-drawer__body {
+    min-height: 0;
+    overscroll-behavior: contain;
+  }
+
+  > .el-drawer__footer {
+    display: flex;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    gap: 12px;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 16px var(--el-drawer-padding-primary) max(16px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--art-gray-300);
+
+    .el-button + .el-button {
+      margin-left: 0;
+    }
+  }
 }
 
 // 修改el-button样式

@@ -12,8 +12,13 @@ import (
 // ==================== 验证码相关 ====================
 
 // SetCode 设置验证码
-func SetCode(ctx context.Context) (string, error) {
+func SetCode(ctx context.Context) (*CaptchaInfo, error) {
 	return auth.SetCode(ctx)
+}
+
+// SetCodeValue stores a caller-generated challenge code and returns its opaque ID.
+func SetCodeValue(ctx context.Context, code string) (string, error) {
+	return auth.SetCodeValue(ctx, code)
 }
 
 // CheckCode 校验验证码

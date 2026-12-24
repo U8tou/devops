@@ -3,57 +3,136 @@ package auth
 import (
 	"context"
 	"fmt"
+	"image/color"
+	"strings"
 	"time"
 
 	"github.com/jaevor/go-nanoid"
+	"github.com/mojocn/base64Captcha"
 )
 
-// 设置验证码
-func (m *AuthOpt) SetCode(ctx context.Context) (string, error) {
-	// 构建验证码对
-	decenaryID, err := nanoid.CustomASCII("0123456789", 6)
-	if err != nil {
-		return "", fmt.Errorf("构建验证码异常: %v", err)
+const (
+	captchaTTL = 60 * time.Second
+	// LoginCaptchaLength is the number of characters in the login image captcha.
+	LoginCaptchaLength = 4
+)
+
+type CaptchaInfo struct {
+	Id    string `json:"id"`
+	Image string `json:"image"`
+}
+
+type captchaStore struct {
+	auth *AuthOpt
+	ctx  context.Context
+}
+
+func (s captchaStore) Set(id string, value string) error {
+	if s.auth == nil {
+		return fmt.Errorf("auth is not initialized")
 	}
+	return s.auth.setCodeValue(s.ctx, id, value)
+}
 
-	id := decenaryID()
-	code := decenaryID()
-	ttl := 60 * time.Second
-
-	codeKey := m.keyPrefix + ":loginCode:" + id
-
-	if m.rds != nil {
-		err := m.rds.SetEx(ctx, codeKey, code, ttl).Err() // 60秒过期
-		if err != nil {
-			return "", fmt.Errorf("构建验证码异常: %v", err)
-		}
-		return id, nil
+func (s captchaStore) Get(id string, clear bool) string {
+	if s.auth == nil {
+		return ""
 	}
-	err = m.cac.Add(codeKey, code, ttl)
+	return s.auth.getCodeValue(s.ctx, id, clear)
+}
+
+func (s captchaStore) Verify(id string, answer string, clear bool) bool {
+	value := strings.TrimSpace(s.Get(id, clear))
+	answer = strings.TrimSpace(answer)
+	return value != "" && strings.EqualFold(value, answer)
+}
+
+// SetCode creates a high-interference image captcha and stores the answer.
+func (m *AuthOpt) SetCode(ctx context.Context) (*CaptchaInfo, error) {
+	driver := newCaptchaDriver()
+	captcha := base64Captcha.NewCaptcha(driver, captchaStore{auth: m, ctx: ctx})
+
+	id, image, _, err := captcha.Generate()
 	if err != nil {
-		return "", fmt.Errorf("构建验证码异常: %v", err)
+		return nil, fmt.Errorf("build captcha failed: %w", err)
+	}
+	return &CaptchaInfo{Id: id, Image: image}, nil
+}
+
+func newCaptchaDriver() *base64Captcha.DriverString {
+	return base64Captcha.NewDriverString(
+		64,
+		220,
+		60,
+		base64Captcha.OptionShowHollowLine|base64Captcha.OptionShowSlimeLine|base64Captcha.OptionShowSineLine,
+		LoginCaptchaLength,
+		"23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz",
+		&color.RGBA{R: 246, G: 248, B: 252, A: 255},
+		nil,
+		[]string{"RitaSmith.ttf", "actionj.ttf", "chromohv.ttf"},
+	)
+}
+
+// SetCodeValue stores a caller-generated challenge and returns its opaque ID.
+func (m *AuthOpt) SetCodeValue(ctx context.Context, code string) (string, error) {
+	makeID, err := nanoid.CustomASCII("0123456789", 6)
+	if err != nil {
+		return "", fmt.Errorf("build captcha ID: %w", err)
+	}
+	id := makeID()
+	if err := m.setCodeValue(ctx, id, code); err != nil {
+		return "", fmt.Errorf("store captcha: %w", err)
 	}
 	return id, nil
 }
 
-// 校验验证码（验证后立即删除，防止重复使用）
+// CheckCode validates a captcha answer and deletes it to prevent replay.
 func (m *AuthOpt) CheckCode(ctx context.Context, id string, code string) bool {
-	codeKey := m.keyPrefix + ":loginCode:" + id
+	if strings.TrimSpace(id) == "" || strings.TrimSpace(code) == "" {
+		return false
+	}
+	return captchaStore{auth: m, ctx: ctx}.Verify(id, code, true)
+}
+
+func (m *AuthOpt) setCodeValue(ctx context.Context, id string, code string) error {
+	codeKey := m.codeKey(id)
 	if m.rds != nil {
-		code_, err := m.rds.GetDel(ctx, codeKey).Result()
-		if err != nil {
-			return false
+		return m.rds.SetEx(ctx, codeKey, code, captchaTTL).Err()
+	}
+	return m.cac.Add(codeKey, code, captchaTTL)
+}
+
+func (m *AuthOpt) getCodeValue(ctx context.Context, id string, clear bool) string {
+	codeKey := m.codeKey(id)
+	if m.rds != nil {
+		if clear {
+			code, err := m.rds.GetDel(ctx, codeKey).Result()
+			if err != nil {
+				return ""
+			}
+			return code
 		}
-		return code_ == code
+		code, err := m.rds.Get(ctx, codeKey).Result()
+		if err != nil {
+			return ""
+		}
+		return code
 	}
-	code_, ok := m.cac.Get(codeKey)
+
+	code, ok := m.cac.Get(codeKey)
 	if !ok {
-		return false
+		return ""
 	}
-	m.cac.Delete(codeKey)
-	s, ok := code_.(string)
+	if clear {
+		m.cac.Delete(codeKey)
+	}
+	value, ok := code.(string)
 	if !ok {
-		return false
+		return ""
 	}
-	return s == code
+	return value
+}
+
+func (m *AuthOpt) codeKey(id string) string {
+	return m.keyPrefix + ":loginCode:" + id
 }

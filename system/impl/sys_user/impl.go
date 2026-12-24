@@ -42,6 +42,7 @@ type ISysUserImpl interface {
 	Get(ctx context.Context, id string) (*model.SysUserVo, error)
 	// GetByUserName 按用户名查询（用于登录）
 	GetByUserName(ctx context.Context, userName string) (*model.SysUserVo, error)
+	UpdatePasswordHash(ctx context.Context, userId int64, passwordHash string) (int64, error)
 	// Del 删除
 	Del(ctx context.Context, ids []int64) (int64, error)
 	// Add 新增

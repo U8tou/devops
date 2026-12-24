@@ -77,53 +77,54 @@
           </div>
         </div>
       </div>
-      <div class="flex-1 overflow-hidden max-md:w-full max-md:mt-3.5">
+      <div class="profile-forms flex-1 overflow-hidden max-md:w-full max-md:mt-3.5">
         <div class="art-card-sm">
           <h1 class="p-4 text-xl font-normal border-b border-g-300">基本设置</h1>
 
           <ElForm
             :model="form"
-            class="box-border p-5 [&>.el-row_.el-form-item]:w-[calc(50%-10px)] [&>.el-row_.el-input]:w-full [&>.el-row_.el-select]:w-full"
+            class="@container box-border p-5"
             ref="ruleFormRef"
             :rules="rules"
             label-width="86px"
             label-position="top"
           >
-            <ElRow>
+            <div class="grid grid-cols-1 gap-x-5 @lg:grid-cols-2">
               <ElFormItem label="用户名">
-                <ElInput :model-value="userInfo.userName" disabled />
+                <ElInput :model-value="userInfo.userName" :prefix-icon="Postcard" disabled />
               </ElFormItem>
-              <ElFormItem label="性别" prop="sex" class="ml-5">
-                <ElSelect v-model="form.sex" placeholder="Select" :disabled="!isEdit">
+              <ElFormItem label="性别" prop="sex">
+                <ElSelect v-model="form.sex" :disabled="!isEdit">
+                  <template #prefix>
+                    <ElIcon aria-hidden="true"><component :is="sexIcon" /></ElIcon>
+                  </template>
                   <ElOption
-                    v-for="item in options"
+                    v-for="item in sexOptions"
                     :key="item.value"
                     :label="item.label"
                     :value="item.value"
                   />
                 </ElSelect>
               </ElFormItem>
-            </ElRow>
-
-            <ElRow>
               <ElFormItem label="昵称" prop="nikeName">
-                <ElInput v-model="form.nikeName" :disabled="!isEdit" />
+                <ElInput v-model="form.nikeName" :prefix-icon="EditPen" :disabled="!isEdit" />
               </ElFormItem>
-              <ElFormItem label="邮箱" prop="email" class="ml-5">
-                <ElInput v-model="form.email" :disabled="!isEdit" />
+              <ElFormItem label="邮箱" prop="email">
+                <ElInput v-model="form.email" :prefix-icon="Message" :disabled="!isEdit" />
               </ElFormItem>
-            </ElRow>
-
-            <ElRow>
               <ElFormItem label="手机" prop="mobile">
-                <ElInput v-model="form.mobile" :disabled="!isEdit" />
+                <PhoneNumberInput
+                  v-model.trim="form.mobile"
+                  v-model:area="form.phoneArea"
+                  :prefix-icon="Cellphone"
+                  :placeholder="$t('sys.user.phonePlaceholder')"
+                  :disabled="!isEdit"
+                />
               </ElFormItem>
-              <ElFormItem label="地址" prop="address" class="ml-5">
-                <ElInput v-model="form.address" :disabled="!isEdit" />
+              <ElFormItem label="地址" prop="address">
+                <ElInput v-model="form.address" :prefix-icon="Location" :disabled="!isEdit" />
               </ElFormItem>
-            </ElRow>
-
-            <!-- 去掉个人介绍字段 -->
+            </div>
 
             <div class="flex-c justify-end [&_.el-button]:!w-27.5">
               <ElButton type="primary" class="w-22.5" v-ripple @click="edit">
@@ -147,6 +148,7 @@
             <ElFormItem label="当前密码" prop="password">
               <ElInput
                 v-model="pwdForm.password"
+                :prefix-icon="Lock"
                 type="password"
                 :disabled="!isEditPwd"
                 show-password
@@ -156,6 +158,7 @@
             <ElFormItem label="新密码" prop="newPassword">
               <ElInput
                 v-model="pwdForm.newPassword"
+                :prefix-icon="Key"
                 type="password"
                 :disabled="!isEditPwd"
                 show-password
@@ -165,6 +168,7 @@
             <ElFormItem label="确认新密码" prop="confirmPassword">
               <ElInput
                 v-model="pwdForm.confirmPassword"
+                :prefix-icon="CircleCheck"
                 type="password"
                 :disabled="!isEditPwd"
                 show-password
@@ -227,9 +231,23 @@
   import { fetchGetRoleAll, fetchGetDeptAll, fetchGetPostAll } from '@/api/system-manage'
   import type { FormInstance, FormRules } from 'element-plus'
   import { ElMessage } from 'element-plus'
+  import {
+    Cellphone,
+    CircleCheck,
+    EditPen,
+    Female,
+    Key,
+    Location,
+    Lock,
+    Male,
+    Message,
+    Postcard,
+    User
+  } from '@element-plus/icons-vue'
   import defaultAvatar from '@imgs/user/avatar.webp'
   import { resolveImageUrl } from '@/utils/resolveImageUrl'
   import { parseTime } from '@/utils/ruoyi'
+  import PhoneNumberInput from '@/components/core/forms/PhoneNumberInput.vue'
   import ArtCutterImg from '@/components/core/media/art-cutter-img/index.vue'
 
   defineOptions({ name: 'UserCenter' })
@@ -270,9 +288,9 @@
     email: '',
     mobile: '',
     address: '',
-    sex: '3',
+    sex: 3,
     des: '',
-    phoneArea: ''
+    phoneArea: '+86'
   })
 
   /**
@@ -297,9 +315,7 @@
       { min: 2, max: 50, message: '长度在 2 到 50 个字符', trigger: 'blur' }
     ],
     email: [{ required: true, message: '请输入邮箱', trigger: 'blur' }],
-    mobile: [{ required: true, message: '请输入手机号码', trigger: 'blur' }],
-    address: [{ required: true, message: '请输入地址', trigger: 'blur' }],
-    sex: [{ required: true, message: '请选择性别', trigger: 'blur' }]
+    mobile: [{ required: true, message: '请输入手机号码', trigger: 'blur' }]
   })
 
   /**
@@ -334,10 +350,12 @@
   /**
    * 性别选项
    */
-  const options = [
-    { value: '1', label: '男' },
-    { value: '2', label: '女' }
+  const sexOptions = [
+    { value: 1, label: '男', icon: Male },
+    { value: 2, label: '女', icon: Female },
+    { value: 3, label: '未知', icon: User }
   ]
+  const sexIcon = computed(() => sexOptions.find((item) => item.value === form.sex)?.icon ?? User)
 
   /**
    * 用户标签列表
@@ -490,9 +508,9 @@
     form.email = info.email || ''
     form.mobile = info.phone || ''
     form.address = info.address || ''
-    form.sex = info.sex ? String(info.sex) : '3'
+    form.sex = sexOptions.find((item) => item.value === Number(info.sex))?.value ?? 3
     form.des = info.remark || ''
-    form.phoneArea = info.phoneArea || ''
+    form.phoneArea = info.phoneArea || '+86'
   }
 
   /**
@@ -569,9 +587,9 @@
         nickName: form.nikeName,
         email: form.email,
         phone: form.mobile,
-        phoneArea: form.phoneArea || userInfo.value.phoneArea,
+        phoneArea: form.phoneArea,
         address: form.address,
-        sex: Number(form.sex || 3)
+        sex: form.sex
       }
 
       try {
@@ -621,3 +639,16 @@
     })
   }
 </script>
+
+<style scoped>
+  .profile-forms :deep(.el-input__prefix),
+  .profile-forms :deep(.el-select__prefix) {
+    font-size: 16px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .profile-forms :deep(.el-input__wrapper.is-focus .el-input__prefix),
+  .profile-forms :deep(.el-select__wrapper.is-focused .el-select__prefix) {
+    color: var(--el-color-primary);
+  }
+</style>

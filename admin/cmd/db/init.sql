@@ -1,3 +1,8 @@
+-- 系统动态配置，固定使用 id = 1 的 JSON 对象
+INSERT INTO sys_conf (id, conf, update_by, update_time)
+SELECT 1, '{"allowRegister":true}', 0, 1770027331
+WHERE NOT EXISTS (SELECT 1 FROM sys_conf WHERE id = 1);
+
 -- 菜单管理
 INSERT INTO "sys_menu" ("id", "pid", "types", "permis", "remark", "create_time", "create_by", "update_time", "update_by")VALUES
 (101, 0, 1, 'dashboard', '仪表盘', 1770027331, 1, 1770027331, 1);
@@ -31,6 +36,8 @@ INSERT INTO "sys_menu" ("id", "pid", "types", "permis", "remark", "create_time",
 (102101110, 102101, 2, 'sys:user:assign_post', '绑定岗位', 1770027331, 1, 1770027331, 1);
 INSERT INTO "sys_menu" ("id", "pid", "types", "permis", "remark", "create_time", "create_by", "update_time", "update_by")VALUES
 (102101111, 102101, 2, 'sys:user:reset_pwd', '重置密码', 1770027331, 1, 1770027331, 1);
+INSERT INTO "sys_menu" ("id", "pid", "types", "permis", "remark", "create_time", "create_by", "update_time", "update_by")VALUES
+(102101112, 102101, 2, 'sys:user:config', '动态配置', 1770027331, 1, 1770027331, 1);
 
 
 INSERT INTO "sys_menu" ("id", "pid", "types", "permis", "remark", "create_time", "create_by", "update_time", "update_by")VALUES
@@ -83,7 +90,7 @@ INSERT INTO "sys_menu" ("id", "pid", "types", "permis", "remark", "create_time",
 INSERT INTO "sys_menu" ("id", "pid", "types", "permis", "remark", "create_time", "create_by", "update_time", "update_by")VALUES
 (103, 0, 1, 'devops', '项目管理', 1770027331, 1, 1770027331, 1);
 INSERT INTO "sys_menu" ("id", "pid", "types", "permis", "remark", "create_time", "create_by", "update_time", "update_by")VALUES
-(103101, 103, 1, 'dev:process', '工作流', 1770027331, 1, 1770027331, 1);
+(103101, 103, 1, 'dev:process', '流程列表', 1770027331, 1, 1770027331, 1);
 INSERT INTO "sys_menu" ("id", "pid", "types", "permis", "remark", "create_time", "create_by", "update_time", "update_by")VALUES
 (103101101, 103101, 2, 'dev:process:list', '流程分页', 1770027331, 1, 1770027331, 1);
 INSERT INTO "sys_menu" ("id", "pid", "types", "permis", "remark", "create_time", "create_by", "update_time", "update_by")VALUES

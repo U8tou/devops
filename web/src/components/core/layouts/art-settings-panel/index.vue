@@ -2,12 +2,8 @@
 <template>
   <div class="layout-settings">
     <SettingDrawer v-model="showDrawer" @open="handleOpen" @close="handleClose">
-      <!-- 头部关闭按钮 -->
-      <SettingHeader @close="closeDrawer" />
       <!-- 主题风格 -->
       <ThemeSettings />
-      <!-- 菜单布局 -->
-      <MenuLayoutSettings />
       <!-- 菜单风格 -->
       <MenuStyleSettings />
       <!-- 系统主题色 -->
@@ -19,7 +15,9 @@
       <!-- 基础配置 -->
       <BasicSettings />
       <!-- 操作按钮 -->
-      <SettingActions />
+      <template #footer>
+        <SettingActions />
+      </template>
     </SettingDrawer>
   </div>
 </template>
@@ -28,9 +26,7 @@
   import { useSettingsPanel } from './composables/useSettingsPanel'
 
   import SettingDrawer from './widget/SettingDrawer.vue'
-  import SettingHeader from './widget/SettingHeader.vue'
   import ThemeSettings from './widget/ThemeSettings.vue'
-  import MenuLayoutSettings from './widget/MenuLayoutSettings.vue'
   import MenuStyleSettings from './widget/MenuStyleSettings.vue'
   import ColorSettings from './widget/ColorSettings.vue'
   import BoxStyleSettings from './widget/BoxStyleSettings.vue'
@@ -52,7 +48,7 @@
   const { showDrawer } = settingsPanel
 
   // 获取各种处理器
-  const { handleOpen, handleClose, closeDrawer } = settingsPanel.useDrawerControl()
+  const { handleOpen, handleClose } = settingsPanel.useDrawerControl()
   const { initializeSettings, cleanupSettings } = settingsPanel.useSettingsInitializer()
 
   // 监听 props 变化

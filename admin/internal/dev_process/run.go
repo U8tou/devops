@@ -2,6 +2,7 @@ package dev_process
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -15,7 +16,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 type RunReq struct {
@@ -27,9 +28,9 @@ type RunResp struct {
 	Log string `json:"log"`
 }
 
-func Run(c *fiber.Ctx) error {
+func Run(c *echo.Context) error {
 	var rq RunReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
@@ -44,7 +45,7 @@ func Run(c *fiber.Ctx) error {
 		return err
 	}
 	impl := devimpl.Impl()
-	row, err := impl.Get(c.Context(), rq.Id)
+	row, err := impl.Get(c.Request().Context(), rq.Id)
 	if err != nil {
 		return err
 	}
@@ -55,24 +56,27 @@ func Run(c *fiber.Ctx) error {
 		return err
 	}
 
-	ctx := c.UserContext()
-	if ctx == nil {
-		ctx = context.Background()
+	parent := c.Request().Context()
+	if parent == nil {
+		parent = context.Background()
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
-	defer cancel()
+	runCtx, _, endRun := beginRunExecution(parent, loginId, rq.Id, 0)
+	defer endRun()
 
 	runStart := time.Now()
 	started := runStart.Unix()
 	procEnv := envJSONToMap(row.EnvJson)
-	logOut, runErr := devflow.Run(ctx, row.Flow, root, rq.Id, procEnv, nil)
+	logOut, runErr := devflow.Run(runCtx, row.Flow, root, rq.Id, procEnv, nil)
 	durationMs := time.Since(runStart).Milliseconds()
 	status, logText := devflow.BuildLastExecRecord(logOut, runErr)
 	pid := datacv.StrToInt(rq.Id)
-	if _, uerr := impl.UpdateLastExec(c.Context(), pid, started, durationMs, status, logText, loginId); uerr != nil {
+	if _, uerr := impl.UpdateLastExec(c.Request().Context(), pid, started, durationMs, status, logText, loginId); uerr != nil {
 		return uerr
 	}
 	if runErr != nil {
+		if errors.Is(runErr, context.Canceled) || errors.Is(runErr, context.DeadlineExceeded) {
+			return echo.ErrServiceUnavailable
+		}
 		return errs.Sys(runErr)
 	}
 	return r.Resp(c, RunResp{Ok: true, Log: logOut})

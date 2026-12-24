@@ -7,7 +7,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统部门表_删除
@@ -20,10 +20,10 @@ import (
 // @Success		200	{object}	r.MyResp{data=DelResp}	"Success"
 // @Failure		500	{object}	r.MyResp					"Failure"
 // @Router			/sys_dept/del [delete]
-func Del(c *fiber.Ctx) error {
+func Del(c *echo.Context) error {
 	// 请求
 	var rq DelReq
-	err := c.BodyParser(&rq)
+	err := c.Bind(&rq)
 	if err != nil {
 		return err
 	}
@@ -33,7 +33,7 @@ func Del(c *fiber.Ctx) error {
 	}
 	// 处理
 	var iSysDeptImpl = sysdept.Impl()
-	affect, err := iSysDeptImpl.Del(c.Context(), datacv.StrSliceToInt64Slice(rq.Ids))
+	affect, err := iSysDeptImpl.Del(c.Request().Context(), datacv.StrSliceToInt64Slice(rq.Ids))
 	if err != nil {
 		return err
 	}

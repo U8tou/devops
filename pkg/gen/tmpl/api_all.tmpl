@@ -6,7 +6,7 @@ import (
 	r "pkg/resp"
     "pkg/tools/datacv"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		{{.StructDoc}}_全部
@@ -18,12 +18,12 @@ import (
 // @Success		200	{object}	resp.MyResp{data=ListResp}	"Success"
 // @Failure		500	{object}	resp.MyResp					"Failure"
 // @Router			/{{.ModulePath}}/all [get]
-func All(c *fiber.Ctx) error {
+func All(c *echo.Context) error {
 	// 处理
 	var args model.{{.StructName}}Dto
 	args.Status = 1
 	var i{{.StructName}}Impl = {{toAllLower .StructName}}.Impl()
-	_, rows, err := i{{.StructName}}Impl.List(c.Context(), &args)
+	_, rows, err := i{{.StructName}}Impl.List(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

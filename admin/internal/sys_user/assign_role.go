@@ -7,7 +7,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统用户_分配角色
@@ -20,10 +20,10 @@ import (
 // @Success		200		{object}	r.MyResp{data=AssignRoleResp}	"Success"
 // @Failure		500		{object}	r.MyResp							"Failure"
 // @Router			/sys_user/assign_role [post]
-func AssignRole(c *fiber.Ctx) error {
+func AssignRole(c *echo.Context) error {
 	// 请求
 	var rq AssignRoleReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	err := validator.Struct(rq)
@@ -32,7 +32,7 @@ func AssignRole(c *fiber.Ctx) error {
 	}
 	// 处理
 	var iSysUserImpl = sysuser.Impl()
-	affect, err := iSysUserImpl.AssignRole(c.Context(), datacv.StrToInt(rq.UserId), datacv.StrSliceToInt64Slice(rq.RoleIds))
+	affect, err := iSysUserImpl.AssignRole(c.Request().Context(), datacv.StrToInt(rq.UserId), datacv.StrSliceToInt64Slice(rq.RoleIds))
 	if err != nil {
 		return err
 	}

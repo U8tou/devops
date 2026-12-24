@@ -9,15 +9,14 @@
             :style="{ color: theme.iconColor }"
           />
         </div>
-        <span class="menu-name">
-          {{ formatMenuTitle(item.meta.title) }}
-        </span>
+        <SidebarMenuLabel class="menu-name" :text="formatMenuTitle(item.meta.title)" />
         <div v-if="item.meta.showBadge" class="art-badge" style="right: 10px" />
       </template>
 
       <SidebarSubmenu
         :list="item.children"
         :is-mobile="isMobile"
+        :menu-open="menuOpen"
         :level="level + 1"
         :theme="theme"
         @close="closeMenu"
@@ -26,7 +25,7 @@
 
     <ElMenuItem
       v-else
-      :index="isExternalLink(item) ? undefined : item.path || item.meta.title"
+      :index="getMenuExternalLink(item) ? undefined : item.path"
       :level-item="level + 1"
       @click="goPage(item)"
     >
@@ -44,9 +43,7 @@
       />
 
       <template #title>
-        <span class="menu-name">
-          {{ formatMenuTitle(item.meta.title) }}
-        </span>
+        <SidebarMenuLabel class="menu-name" :text="formatMenuTitle(item.meta.title)" />
         <div v-if="item.meta.showBadge" class="art-badge" />
         <div v-if="item.meta.showTextBadge && (level > 0 || menuOpen)" class="art-text-badge">
           {{ item.meta.showTextBadge }}
@@ -60,8 +57,8 @@
   import { computed } from 'vue'
   import type { AppRouteRecord } from '@/types/router'
   import { formatMenuTitle } from '@/utils/router'
-  import { handleMenuJump } from '@/utils/navigation'
-  import { useSettingStore } from '@/store/modules/setting'
+  import { getMenuExternalLink, openExternalLink } from '@/utils/navigation'
+  import SidebarMenuLabel from './SidebarMenuLabel.vue'
 
   interface MenuTheme {
     iconColor?: string
@@ -76,6 +73,8 @@
     theme?: MenuTheme
     /** 是否为移动端模式 */
     isMobile?: boolean
+    /** 包含悬停时临时展开的状态 */
+    menuOpen: boolean
     /** 菜单层级 */
     level?: number
   }
@@ -95,10 +94,6 @@
 
   const emit = defineEmits<Emits>()
 
-  const settingStore = useSettingStore()
-
-  const { menuOpen } = storeToRefs(settingStore)
-
   /**
    * 过滤后的菜单项列表
    * 只显示未隐藏的菜单项
@@ -111,7 +106,8 @@
    */
   const goPage = (item: AppRouteRecord): void => {
     closeMenu()
-    handleMenuJump(item)
+    const link = getMenuExternalLink(item)
+    if (link) openExternalLink(link)
   }
 
   /**
@@ -164,15 +160,6 @@
     // 递归检查是否有可见的子菜单
     const filteredChildren = filterRoutes(item.children)
     return filteredChildren.length > 0
-  }
-
-  /**
-   * 判断是否为外部链接
-   * @param item 菜单项数据
-   * @returns 是否为外部链接
-   */
-  const isExternalLink = (item: AppRouteRecord): boolean => {
-    return !!(item.meta.link && !item.meta.isIframe)
   }
 
   /**

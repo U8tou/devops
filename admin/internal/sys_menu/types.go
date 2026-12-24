@@ -6,12 +6,12 @@ Time:  2025-01-29
 */
 
 type ListReq struct {
-	Current int    `json:"current" default:"1" validate:"required,min=1,max=999999"` // 页码
-	Size    int    `json:"size" default:"20" validate:"required,min=1,max=999999"`   // 页长
-	Id      string `json:"id" validate:"omitempty"`                                  // ID
-	Pid     string `json:"pid" validate:"omitempty"`                                 // 父ID
-	Types   int8   `json:"types" validate:"omitempty,oneof=1 2"`                     // 类型:1_菜单,2_权限
-	Permis  string `json:"permis" validate:"omitempty,max=50"`                       // 权限代码
+	Current int    `query:"current" default:"1" validate:"required,min=1,max=999999"` // 页码
+	Size    int    `query:"size" default:"20" validate:"required,min=1,max=999999"`   // 页长
+	Id      string `query:"id" validate:"omitempty"`                                  // ID
+	Pid     string `query:"pid" validate:"omitempty"`                                 // 父ID
+	Types   int8   `query:"types" validate:"omitempty,oneof=1 2"`                     // 类型:1_菜单,2_权限
+	Permis  string `query:"permis" validate:"omitempty,max=50"`                       // 权限代码
 }
 type ListResp struct {
 	Total string     `json:"total"`
@@ -27,7 +27,7 @@ type ListBody struct {
 }
 
 type GetReq struct {
-	Id string `json:"id" validate:"required"`
+	Id string `query:"id" validate:"required"`
 }
 type GetResp struct {
 	Id         string `json:"id"`         // ID

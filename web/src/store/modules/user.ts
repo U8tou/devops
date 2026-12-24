@@ -34,12 +34,12 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { LanguageEnum } from '@/enums/appEnum'
-import { router } from '@/router'
+import { useRouter } from 'vue-router'
 import { useSettingStore } from './setting'
 import { useWorktabStore } from './worktab'
 import { AppRouteRecord } from '@/types/router'
 import { setPageTitle } from '@/utils/router'
-import { resetRouterState } from '@/router/guards/beforeEach'
+import { refreshPermissionRoutes, resetRouterState } from '@/router/guards/beforeEach'
 import { useMenuStore } from './menu'
 import { StorageConfig } from '@/utils/storage/storage-config'
 import { disconnectSse } from '@/utils/sse'
@@ -52,6 +52,8 @@ import { mittBus } from '@/utils/sys'
 export const useUserStore = defineStore(
   'userStore',
   () => {
+    const router = useRouter()
+
     // 语言设置
     const language = ref(LanguageEnum.ZH)
     // 登录状态
@@ -137,12 +139,30 @@ export const useUserStore = defineStore(
       }
     }
 
+    /** 权限跟随登录状态保存，空数组代表服务端已撤销权限。 */
+    const syncPermissions = async ({
+      userType,
+      roles,
+      menus,
+      buttons
+    }: Pick<Api.Auth.UserInfo, 'userType' | 'roles' | 'menus' | 'buttons'>) => {
+      // 兼容尚未升级、续签只返回令牌的后端，避免清空已有权限。
+      if (!Array.isArray(menus) || !Array.isArray(buttons)) return
+      const previousMenus = new Set(info.value.menus)
+      const menusChanged =
+        userType !== info.value.userType ||
+        previousMenus.size !== menus.length ||
+        menus.some((menu) => !previousMenus.has(menu))
+      info.value = { ...info.value, userType, roles, menus, buttons }
+      if (menusChanged) await refreshPermissionRoutes()
+    }
+
     /**
      * 退出登录
-     * 清空所有用户相关状态并跳转到登录页
+     * 清空所有用户相关状态并返回公开首页
      * 如果是同一账号重新登录，保留工作台标签页
      */
-    const logOut = () => {
+    const logOut = ({ showLogin = false } = {}) => {
       // 保存当前用户 ID，用于下次登录时判断是否为同一用户
       const currentUserId = info.value.userId
       if (currentUserId) {
@@ -172,13 +192,8 @@ export const useUserStore = defineStore(
       useMenuStore().setHomePath('')
       // 重置路由状态
       resetRouterState(500)
-      // 跳转到登录页，携带当前路由作为 redirect 参数
-      const currentRoute = router.currentRoute.value
-      const redirect = currentRoute.path !== '/login' ? currentRoute.fullPath : undefined
-      router.push({
-        name: 'Login',
-        query: redirect ? { redirect } : undefined
-      })
+      // 存储异常时直接打开登录抽屉，避免同时发起两次导航。
+      router.push(showLogin ? { name: 'Login' } : '/')
     }
 
     /**
@@ -228,6 +243,7 @@ export const useUserStore = defineStore(
       setLockStatus,
       setLockPassword,
       setToken,
+      syncPermissions,
       logOut,
       checkAndClearWorktabs
     }

@@ -8,7 +8,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统部门表_查找
@@ -21,17 +21,17 @@ import (
 // @Success		200	{object}	r.MyResp{data=GetResp}	"Success"
 // @Failure		500	{object}	r.MyResp					"Failure"
 // @Router			/sys_dept/get [get]
-func Get(c *fiber.Ctx) error {
+func Get(c *echo.Context) error {
 	// 请求
 	var rq GetReq
-	rq.Id = c.Query("id")
+	rq.Id = c.QueryParam("id")
 	err := validator.Struct(rq)
 	if err != nil {
 		return errs.Args(err)
 	}
 	// 处理
 	var iSysDeptImpl = sysdept.Impl()
-	row, err := iSysDeptImpl.Get(c.Context(), rq.Id)
+	row, err := iSysDeptImpl.Get(c.Request().Context(), rq.Id)
 	if err != nil {
 		return err
 	}

@@ -92,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, nextTick, ref, watch, withDefaults } from 'vue'
+  import { computed, nextTick, ref, watch } from 'vue'
   import { useI18n } from 'vue-i18n'
   import '@vue-flow/core/dist/style.css'
   import '@vue-flow/core/dist/theme-default.css'
@@ -196,10 +196,10 @@
   }
 
   function cancelRun() {
-    closeEventSource()
     if (props.processId) {
       fetchDevProcessRunCancel(props.processId).catch(() => {})
     }
+    closeEventSource()
     if (runPhase.value === 'running') {
       appendLog(t('dev.process.runCancelled'))
       allowRestartAfterStop.value = true

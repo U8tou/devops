@@ -23,8 +23,9 @@
     },
     "user": {
       "userCenter": "User center",
-      "docs": "Document",
-      "github": "Github",
+      "settings": "Theme Settings",
+      "changelog": "Changelog",
+      "currentVersion": "Current version",
       "lockScreen": "Lock screen",
       "logout": "Log out"
     }
@@ -35,6 +36,17 @@
     "confirm": "Confirm",
     "delete": "Delete",
     "logOutTips": "Do you want to log out?"
+  },
+  "versionUpdate": {
+    "title": "New version available",
+    "message": "A new version is available. Refresh the browser to get the latest content.",
+    "currentVersion": "Current version",
+    "latestVersion": "Latest version",
+    "changesTitle": "What's new",
+    "jumpToChanges": "View this update's details",
+    "noChanges": "No release notes were added for this version.",
+    "refresh": "Refresh now",
+    "later": "Later"
   },
   "search": {
     "placeholder": "Search page",
@@ -72,6 +84,10 @@
         "multiTab": "Show work tab",
         "accordion": "Sidebar opens accordion",
         "collapseSidebar": "Show sidebar button",
+        "collapseSidebarAction": "Collapse sidebar",
+        "expandSidebarAction": "Expand sidebar",
+        "pinSidebarAction": "Pin sidebar",
+        "unpinSidebarAction": "Unpin and collapse when the pointer leaves",
         "reloadPage": "Show reload page button",
         "fastEnter": "Show fast enter",
         "breadcrumb": "Show crumb navigation",
@@ -148,8 +164,12 @@
     "placeholder": {
       "username": "Please enter your account",
       "password": "Please enter your password",
-      "slider": "Please slide to verify"
+      "slider": "Please slide to verify",
+      "captcha": "Enter the image verification code"
     },
+    "captchaRefresh": "Click the image to refresh the code",
+    "captchaLoading": "Loading verification code…",
+    "captchaFailed": "Could not load the code. Please retry.",
     "sliderText": "Please slide to verify",
     "sliderSuccessText": "Verification successful",
     "rememberPwd": "Remember password",
@@ -162,18 +182,60 @@
       "message": "Welcome back"
     }
   },
+  "verification": {
+    "failed": "Could not load verification settings. Please try again.",
+    "retry": "Retry",
+    "send": "Send code",
+    "resend": "Resend in {seconds}s",
+    "email": "Email code",
+    "sms": "SMS code",
+    "invalid": "Enter the 6-digit code",
+    "sent": "Code sent. It expires in 5 minutes.",
+    "sentTo": "A code was sent to {recipient}. It expires in 5 minutes.",
+    "resetSent": "If the account and contact match, you will receive a code valid for 5 minutes.",
+    "resetSentTo": "A code was sent to {recipient}. It expires in 5 minutes."
+  },
   "forgetPassword": {
     "title": "Forgot password?",
-    "subTitle": "Enter your email to reset your password",
-    "placeholder": "Please enter your email",
-    "submitBtnText": "Submit",
-    "backBtnText": "Back"
+    "emailHint": "The code will be sent to the email linked to this account",
+    "smsHint": "The code will be sent to the mobile number linked to this account",
+    "email": "Email linked to your account",
+    "sms": "Mobile number linked to your account",
+    "contactAdmin": "Contact your system administrator to reset your password. Self-service recovery is disabled.",
+    "password": "New password (6–20 characters)",
+    "confirm": "Confirm new password",
+    "success": "Password reset. Sign in with your new password.",
+    "submitBtnText": "Reset password",
+    "backBtnText": "Back to login"
   },
   "register": {
     "title": "Create account",
+    "closed": "Registration is closed. Please contact your administrator.",
+    "backToLogin": "Back to login",
     "subTitle": "Welcome to join us, please fill in the following information to complete the registration",
+    "phoneArea": {
+      "label": "Phone country calling code",
+      "all": "All",
+      "china": "Mainland China",
+      "hongKong": "Hong Kong",
+      "macao": "Macao",
+      "taiwan": "Taiwan",
+      "usCanada": "United States / Canada",
+      "uk": "United Kingdom",
+      "japan": "Japan",
+      "korea": "South Korea",
+      "singapore": "Singapore",
+      "malaysia": "Malaysia",
+      "australia": "Australia",
+      "germany": "Germany",
+      "france": "France",
+      "india": "India",
+      "uae": "United Arab Emirates"
+    },
     "placeholder": {
       "username": "Please enter your account",
+      "email": "Email address (required)",
+      "phone": "Mobile number (required)",
       "password": "Please enter your password",
       "confirmPassword": "Please enter your password again"
     },
@@ -181,7 +243,7 @@
       "confirmPasswordRequired": "Please enter your password again",
       "passwordMismatch": "The two passwords are inconsistent!",
       "usernameLength": "The length is 3 to 20 characters",
-      "passwordLength": "The password length cannot be less than 6 digits",
+      "passwordLength": "Use 6 to 20 characters for your password",
       "agreementRequired": "Please agree to the privacy policy"
     },
     "agreeText": "I agree",
@@ -189,8 +251,7 @@
     "submitBtnText": "Register",
     "hasAccount": "Already have an account?",
     "toLogin": "To login",
-    "success": "Registration successful, please login",
-    "successNeedBindRole": "Account created. Ask an administrator to assign a role before signing in."
+    "success": "Registration successful. Please wait for administrator approval."
   },
   "lockScreen": {
     "pwdError": "Password error",
@@ -275,6 +336,7 @@
       "expand": "Expand",
       "collapse": "Collapse",
       "searchInputPlaceholder": "Please enter",
+      "searchInputWithLabel": "Search by {label}",
       "searchSelectPlaceholder": "Please select"
     },
     "selection": "Select",
@@ -624,6 +686,7 @@
     "common": {
       "statusNormal": "Normal",
       "statusDisabled": "Disabled",
+      "statusPendingReview": "Pending review",
       "sexMale": "Male",
       "sexFemale": "Female",
       "sexUnknown": "Unknown",
@@ -648,6 +711,13 @@
       "title": "User detail",
       "titleWithId": "User detail (ID:{id})",
       "addUser": "Add user",
+      "hideDeptTree": "Hide department tree",
+      "showDeptTree": "Show department tree",
+      "config": "Dynamic settings",
+      "allowRegister": "Allow user registration",
+      "saveConfig": "Save",
+      "configSaved": "Settings saved",
+      "configLoadFailed": "Could not load settings",
       "resetPwd": "Reset password",
       "resetPwdTitle": "Set new password for 「{name}」:",
       "resetPwdPlaceholder": "Please enter 6-100 character password",
@@ -689,8 +759,13 @@
       "phoneFormatRule": "Please enter a valid phone number",
       "email": "Email",
       "emailPlaceholder": "Please enter email",
+      "emailFormatRule": "Enter a valid email address",
+      "emailLengthRule": "Email address cannot exceed 50 characters",
       "password": "Password",
       "passwordPlaceholder": "Please enter password (6-100 chars)",
+      "confirmPassword": "Confirm password",
+      "confirmPasswordPlaceholder": "Please enter the password again",
+      "passwordMismatch": "The passwords do not match",
       "sex": "Gender",
       "address": "Address",
       "addressPlaceholder": "Please enter address",

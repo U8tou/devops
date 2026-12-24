@@ -9,8 +9,6 @@
  * - 动态路由注册和权限控制
  * - 菜单数据获取和处理（前端/后端模式）
  * - 用户信息获取和缓存
- * - 页面标题设置
- * - 工作标签页管理
  * - 进度条和加载动画控制
  * - 静态路由识别和处理
  * - 错误处理和异常跳转
@@ -25,12 +23,11 @@
  *
  * ## 工作流程
  *
- * 1. 检查登录状态，未登录跳转到登录页
- * 2. 首次访问时获取用户信息和菜单数据
+ * 1. 检查登录状态，未登录访问受保护页面时返回首页打开登录抽屉
+ * 2. 刷新或登录后的首次导航中获取用户信息和菜单数据
  * 3. 根据权限动态注册路由
- * 4. 设置页面标题和工作标签页
- * 5. 处理根路径重定向到首页
- * 6. 未匹配路由跳转到 404 页面
+ * 4. 保持公开首页可直接访问
+ * 5. 未匹配路由跳转到 404 页面
  *
  * @module router/guards/beforeEach
  * @author Art Design Pro Team
@@ -41,10 +38,10 @@ import NProgress from 'nprogress'
 import { useSettingStore } from '@/store/modules/setting'
 import { useUserStore } from '@/store/modules/user'
 import { useMenuStore } from '@/store/modules/menu'
-import { setWorktab } from '@/utils/navigation'
-import { setPageTitle } from '@/utils/router'
 import { RoutesAlias } from '../routesAlias'
 import { staticRoutes } from '../routes/staticRoutes'
+import { asyncRoutes } from '../routes/asyncRoutes'
+import type { AppRouteRecord } from '@/types/router'
 import { loadingService } from '@/utils/ui'
 import { useCommon } from '@/hooks/core/useCommon'
 import { useWorktabStore } from '@/store/modules/worktab'
@@ -55,6 +52,7 @@ import { RouteRegistry, MenuProcessor, IframeRouteManager, RoutePermissionValida
 
 // 路由注册器实例
 let routeRegistry: RouteRegistry | null = null
+let activeRouter: Router | null = null
 
 // 菜单处理器实例
 const menuProcessor = new MenuProcessor()
@@ -63,11 +61,27 @@ const menuProcessor = new MenuProcessor()
 let pendingLoading = false
 
 // 路由初始化失败标记，防止死循环
-// 一旦设置为 true，只有刷新页面或重新登录才能重置
+// 返回公开首页或重新登录后允许再次初始化
 let routeInitFailed = false
 
-// 路由初始化进行中标记，防止并发请求
-let routeInitInProgress = false
+// 首次路由初始化共享同一个 Promise，避免并发导航取消彼此
+let routeInitPromise: Promise<AppRouteRecord[] | null> | null = null
+let routeInitGeneration = 0
+let navigationSequence = 0
+
+// 静态路由名称集合，排除兜底 404，避免未注册的动态路由被误判为公开路由
+const staticRouteNames = new Set<string>()
+const collectStaticRouteNames = (routes: any[]): void => {
+  routes.forEach((route) => {
+    if (route.name && route.name !== 'Exception404' && !String(route.path).includes('pathMatch')) {
+      staticRouteNames.add(String(route.name))
+    }
+    if (route.children?.length) {
+      collectStaticRouteNames(route.children)
+    }
+  })
+}
+collectStaticRouteNames(staticRoutes)
 
 /**
  * 获取 pendingLoading 状态
@@ -94,8 +108,11 @@ export function getRouteInitFailed(): boolean {
  * 重置路由初始化状态（用于重新登录场景）
  */
 export function resetRouteInitState(): void {
+  routeInitGeneration += 1
+  navigationSequence += 1
   routeInitFailed = false
-  routeInitInProgress = false
+  routeInitPromise = null
+  closeLoading(routeInitGeneration)
 }
 
 /**
@@ -103,6 +120,7 @@ export function resetRouteInitState(): void {
  */
 export function setupBeforeEachGuard(router: Router): void {
   // 初始化路由注册器
+  activeRouter = router
   routeRegistry = new RouteRegistry(router)
 
   router.beforeEach(
@@ -111,9 +129,14 @@ export function setupBeforeEachGuard(router: Router): void {
       from: RouteLocationNormalized,
       next: NavigationGuardNext
     ) => {
+      const currentNavigation = ++navigationSequence
       try {
-        await handleRouteGuard(to, from, next, router)
+        await handleRouteGuard(to, from, next, router, currentNavigation)
       } catch (error) {
+        if (currentNavigation !== navigationSequence) {
+          next(false)
+          return
+        }
         console.error('[RouteGuard] 路由守卫处理失败:', error)
         closeLoading()
         next({ name: 'Exception500' })
@@ -122,12 +145,37 @@ export function setupBeforeEachGuard(router: Router): void {
   )
 }
 
+/** 登录成功后加载用户信息、菜单并注册动态路由，供登录流程在跳转前调用。 */
+export async function initializeRoutesAfterLogin(): Promise<void> {
+  if (!activeRouter) {
+    throw new Error('路由尚未初始化')
+  }
+
+  // 登录后始终重新获取用户信息和权限菜单，替换当前会话中已有的动态路由。
+  routeInitGeneration += 1
+  navigationSequence += 1
+  routeInitPromise = null
+  routeInitFailed = false
+  routeRegistry?.unregister()
+  IframeRouteManager.getInstance().clear()
+
+  const menuStore = useMenuStore()
+  menuStore.clearRemoveRouteFns()
+  menuStore.setMenuList([])
+
+  const menuList = await initializeDynamicRoutes(activeRouter)
+  if (!menuList) {
+    throw new Error('登录状态已失效，请重新登录')
+  }
+}
+
 /**
  * 关闭 loading 效果
  */
-function closeLoading(): void {
+function closeLoading(generation = routeInitGeneration): void {
   if (pendingLoading) {
     nextTick(() => {
+      if (generation !== routeInitGeneration || !pendingLoading) return
       loadingService.hideLoading()
       pendingLoading = false
     })
@@ -141,7 +189,8 @@ async function handleRouteGuard(
   to: RouteLocationNormalized,
   from: RouteLocationNormalized,
   next: NavigationGuardNext,
-  router: Router
+  router: Router,
+  currentNavigation: number
 ): Promise<void> {
   const settingStore = useSettingStore()
   const userStore = useUserStore()
@@ -152,14 +201,25 @@ async function handleRouteGuard(
   }
 
   // 1. 检查登录状态
-  if (!handleLoginStatus(to, userStore, next)) {
+  if (!handleLoginStatus(to, userStore, next, router)) {
     return
+  }
+
+  // 首页公开可访问。未登录时只加载用于展示的静态菜单数据。
+  if (to.path === '/') {
+    ensurePublicMenu(userStore)
+    if (routeInitFailed) {
+      // 返回首页不重试失败的请求，下次进入工作台再加载菜单。
+      routeInitFailed = false
+      next()
+      return
+    }
   }
 
   // 2. 检查路由初始化是否已失败（防止死循环）
   if (routeInitFailed) {
     // 已经失败过，直接放行到错误页面，不再重试
-    if (to.matched.length > 0) {
+    if (isStaticRoute(to.path, router)) {
       next()
     } else {
       // 未匹配到路由，跳转到 500 页面
@@ -168,32 +228,19 @@ async function handleRouteGuard(
     return
   }
 
-  // 3. 处理动态路由注册
+  // 登录用户在本次页面会话中只初始化一次，包含刷新后落在首页的情况。
   if (!routeRegistry?.isRegistered() && userStore.isLogin) {
-    // 防止并发请求（快速连续导航场景）
-    if (routeInitInProgress) {
-      // 正在初始化中，等待完成后重新导航
-      next(false)
-      return
-    }
-    await handleDynamicRoutes(to, next, router)
+    await handleDynamicRoutes(to, next, router, currentNavigation)
     return
   }
 
-  // 4. 处理根路径重定向
-  if (handleRootPathRedirect(to, next)) {
-    return
-  }
-
-  // 5. 处理已匹配的路由
+  // 4. 处理已匹配的路由
   if (to.matched.length > 0) {
-    setWorktab(to)
-    setPageTitle(to)
     next()
     return
   }
 
-  // 6. 未匹配到路由，跳转到 404
+  // 5. 未匹配到路由，跳转到 404
   next({ name: 'Exception404' })
 }
 
@@ -204,15 +251,15 @@ async function handleRouteGuard(
 function handleLoginStatus(
   to: RouteLocationNormalized,
   userStore: ReturnType<typeof useUserStore>,
-  next: NavigationGuardNext
+  next: NavigationGuardNext,
+  router: Router
 ): boolean {
   // 已登录或访问登录页或静态路由，直接放行
-  if (userStore.isLogin || to.path === RoutesAlias.Login || isStaticRoute(to.path)) {
+  if (userStore.isLogin || to.path === RoutesAlias.Login || isStaticRoute(to.path, router)) {
     return true
   }
 
-  // 未登录且访问需要权限的页面，跳转到登录页并携带 redirect 参数
-  userStore.logOut()
+  // 未登录且访问需要权限的页面，跳转回首页并由登录别名打开抽屉
   next({
     name: 'Login',
     query: { redirect: to.fullPath }
@@ -223,25 +270,10 @@ function handleLoginStatus(
 /**
  * 检查路由是否为静态路由
  */
-function isStaticRoute(path: string): boolean {
-  const checkRoute = (routes: any[], targetPath: string): boolean => {
-    return routes.some((route) => {
-      // 处理动态路由参数匹配
-      const routePath = route.path
-      const pattern = routePath.replace(/:[^/]+/g, '[^/]+').replace(/\*/g, '.*')
-      const regex = new RegExp(`^${pattern}$`)
-
-      if (regex.test(targetPath)) {
-        return true
-      }
-      if (route.children && route.children.length > 0) {
-        return checkRoute(route.children, targetPath)
-      }
-      return false
-    })
-  }
-
-  return checkRoute(staticRoutes, path)
+function isStaticRoute(path: string, router: Router): boolean {
+  const resolvedRoute = router.resolve(path)
+  const terminalRoute = resolvedRoute.matched[resolvedRoute.matched.length - 1]
+  return Boolean(terminalRoute?.name && staticRouteNames.has(String(terminalRoute.name)))
 }
 
 /**
@@ -250,42 +282,24 @@ function isStaticRoute(path: string): boolean {
 async function handleDynamicRoutes(
   to: RouteLocationNormalized,
   next: NavigationGuardNext,
-  router: Router
+  router: Router,
+  currentNavigation: number
 ): Promise<void> {
-  // 标记初始化进行中
-  routeInitInProgress = true
-
-  // 显示 loading
-  pendingLoading = true
-  loadingService.showLoading()
-
   try {
-    // 1. 获取用户信息
-    await fetchUserInfo()
+    const menuList = await initializeDynamicRoutes(router)
 
-    // 2. 获取菜单数据
-    const menuList = await menuProcessor.getMenuList()
-
-    // 3. 验证菜单数据
-    if (!menuProcessor.validateMenuList(menuList)) {
-      throw new Error('获取菜单列表失败，请重新登录')
+    // 只让最近一次点击的目标继续导航，较早的并发导航直接取消。
+    if (currentNavigation !== navigationSequence || !menuList) {
+      next(false)
+      return
     }
 
-    // 4. 注册动态路由
-    routeRegistry?.register(menuList)
+    // 首页和静态页无需动态菜单权限验证。
+    if (isStaticRoute(to.path, router)) {
+      next()
+      return
+    }
 
-    // 5. 保存菜单数据到 store
-    const menuStore = useMenuStore()
-    menuStore.setMenuList(menuList)
-    menuStore.addRemoveRouteFns(routeRegistry?.getRemoveRouteFns() || [])
-
-    // 6. 保存 iframe 路由
-    IframeRouteManager.getInstance().save()
-
-    // 7. 验证工作标签页
-    useWorktabStore().validateWorktabs(router)
-
-    // 8. 验证目标路径权限
     const { homePath } = useCommon()
     const { path: validatedPath, hasPermission } = RoutePermissionValidator.validatePath(
       to.path,
@@ -293,24 +307,14 @@ async function handleDynamicRoutes(
       homePath.value || '/'
     )
 
-    // 初始化成功，重置进行中标记
-    routeInitInProgress = false
-
-    // 9. 重新导航到目标路由
     if (!hasPermission) {
-      // 无权限访问，跳转到首页
-      closeLoading()
-
-      // 输出警告信息
       console.warn(`[RouteGuard] 用户无权限访问路径: ${to.path}，已跳转到首页`)
-
-      // 直接跳转到首页
       next({
         path: validatedPath,
         replace: true
       })
     } else {
-      // 有权限，正常导航
+      // 新路由已经注册，需要重新解析原目标路径再进行导航。
       next({
         path: to.path,
         query: to.query,
@@ -319,22 +323,34 @@ async function handleDynamicRoutes(
       })
     }
   } catch (error) {
-    console.error('[RouteGuard] 动态路由注册失败:', error)
+    if (currentNavigation !== navigationSequence) {
+      next(false)
+      return
+    }
 
-    // 关闭 loading
-    closeLoading()
+    console.error('[RouteGuard] 动态路由注册失败:', error)
 
     // 401 错误：axios 拦截器已处理退出登录，取消当前导航
     if (isUnauthorizedError(error)) {
-      // 重置状态，允许重新登录后再次初始化
-      routeInitInProgress = false
+      routeInitPromise = null
+      if (to.path === '/') {
+        next()
+        return
+      }
       next(false)
+      return
+    }
+
+    // 首页公开可访问，路由初始化失败时仍允许首页展示。
+    if (to.path === '/') {
+      routeInitFailed = false
+      routeInitPromise = null
+      next()
       return
     }
 
     // 标记初始化失败，防止死循环
     routeInitFailed = true
-    routeInitInProgress = false
 
     // 输出详细错误信息，便于排查
     if (isHttpError(error)) {
@@ -347,49 +363,137 @@ async function handleDynamicRoutes(
 }
 
 /**
+ * 在当前页面生命周期内只初始化一次动态路由，并让并发导航共享同一任务。
+ */
+function initializeDynamicRoutes(router: Router): Promise<AppRouteRecord[] | null> {
+  if (routeRegistry?.isRegistered()) {
+    return Promise.resolve(useMenuStore().menuList)
+  }
+
+  if (routeInitPromise) {
+    return routeInitPromise
+  }
+
+  const generation = ++routeInitGeneration
+  pendingLoading = true
+  loadingService.showLoading()
+
+  const initialization = (async (): Promise<AppRouteRecord[] | null> => {
+    if (!(await fetchUserInfo(generation))) {
+      return null
+    }
+
+    const menuList = await menuProcessor.getMenuList()
+    if (generation !== routeInitGeneration || !useUserStore().isLogin) {
+      return null
+    }
+
+    if (!menuProcessor.validateMenuList(menuList)) {
+      throw new Error('获取菜单列表失败，请重新登录')
+    }
+
+    registerMenus(router, menuList)
+
+    return menuList
+  })()
+
+  routeInitPromise = initialization
+  const clearInitialization = (): void => {
+    if (routeInitPromise === initialization) {
+      routeInitPromise = null
+    }
+    closeLoading(generation)
+  }
+  void initialization.then(clearInitialization, clearInitialization)
+
+  return initialization
+}
+
+function registerMenus(router: Router, menuList: AppRouteRecord[]): void {
+  routeRegistry?.register(menuList)
+  const menuStore = useMenuStore()
+  menuStore.setMenuList(menuList)
+  menuStore.addRemoveRouteFns(routeRegistry?.getRemoveRouteFns() || [])
+  IframeRouteManager.getInstance().save()
+  useWorktabStore().validateWorktabs(router)
+}
+
+/** 续签时只在菜单授权变化后重建路由，页面首次初始化由原来的守卫完成。 */
+export async function refreshPermissionRoutes(): Promise<void> {
+  if (!activeRouter || !routeRegistry?.isRegistered()) return
+  const generation = routeInitGeneration
+  const menuList = await menuProcessor.getMenuList()
+  if (generation !== routeInitGeneration || !useUserStore().isLogin) return
+
+  routeRegistry.unregister()
+  useMenuStore().clearRemoveRouteFns()
+  registerMenus(activeRouter, menuList)
+
+  const currentName = activeRouter.currentRoute.value.name
+  if (currentName && !activeRouter.hasRoute(currentName)) {
+    await activeRouter.replace('/')
+  }
+}
+
+/**
  * 获取用户信息
  */
-async function fetchUserInfo(): Promise<void> {
+async function fetchUserInfo(generation: number): Promise<boolean> {
   const userStore = useUserStore()
   const data = await fetchGetUserInfo()
+
+  // 注销或新一轮初始化后，丢弃较早请求的结果。
+  if (generation !== routeInitGeneration || !userStore.isLogin) {
+    return false
+  }
+
   userStore.setUserInfo(data)
   // 检查并清理工作台标签页（如果是不同用户登录）
   userStore.checkAndClearWorktabs()
+  return true
 }
 
 /**
  * 重置路由相关状态
  */
 export function resetRouterState(delay: number): void {
-  setTimeout(() => {
-    routeRegistry?.unregister()
-    IframeRouteManager.getInstance().clear()
+  resetRouteInitState()
 
-    const menuStore = useMenuStore()
-    menuStore.removeAllDynamicRoutes()
+  // 立即移除旧用户路由，避免登出后快速登录时沿用旧权限菜单。
+  routeRegistry?.unregister()
+  IframeRouteManager.getInstance().clear()
+
+  const menuStore = useMenuStore()
+  menuStore.clearRemoveRouteFns()
+  const resetGeneration = routeInitGeneration
+
+  setTimeout(() => {
+    // 新一轮登录初始化已开始时，不清空新用户的菜单。
+    if (resetGeneration !== routeInitGeneration) return
+
     menuStore.setMenuList([])
 
-    // 重置路由初始化状态，允许重新登录后再次初始化
-    resetRouteInitState()
+    // 登出后首页继续展示原有菜单，菜单项本身仍会在点击时经过登录校验。
+    if (!useUserStore().isLogin) {
+      menuStore.setMenuList(asyncRoutes)
+      menuStore.setHomePath('/')
+    }
   }, delay)
 }
 
 /**
- * 处理根路径重定向到首页
- * @returns true 表示已处理跳转，false 表示无需跳转
+ * 为未登录首页加载菜单展示数据，不注册这些受保护的动态路由。
  */
-function handleRootPathRedirect(to: RouteLocationNormalized, next: NavigationGuardNext): boolean {
-  if (to.path !== '/') {
-    return false
+function ensurePublicMenu(userStore: ReturnType<typeof useUserStore>): void {
+  const menuStore = useMenuStore()
+
+  if (!userStore.isLogin && menuStore.menuList.length === 0) {
+    menuStore.setMenuList(asyncRoutes)
   }
 
-  const { homePath } = useCommon()
-  if (homePath.value && homePath.value !== '/') {
-    next({ path: homePath.value, replace: true })
-    return true
+  if (!userStore.isLogin) {
+    menuStore.setHomePath('/')
   }
-
-  return false
 }
 
 /**

@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"fmt"
-	"time"
 )
 
 // 設置菜单 (覆盖设置；Redis 下设置 TTL 与 Session 一致)
@@ -14,7 +13,7 @@ func (m *AuthOpt) SetMenu(ctx context.Context, loginId string, ps []string) erro
 		pipe.Del(ctx, key)
 		if len(ps) > 0 {
 			pipe.SAdd(ctx, key, convertToAny(ps)...)
-			ttl := time.Duration(m.refTokenTtl) * time.Second
+			ttl := m.sessionTTL()
 			if ttl > 0 {
 				pipe.Expire(ctx, key, ttl)
 			}
@@ -22,7 +21,7 @@ func (m *AuthOpt) SetMenu(ctx context.Context, loginId string, ps []string) erro
 		_, err := pipe.Exec(ctx)
 		return err
 	}
-	m.cac.SetDefault(key, ps)
+	m.cac.Set(key, ps, m.sessionTTL())
 	return nil
 }
 
@@ -39,7 +38,7 @@ func (m *AuthOpt) AddMenu(ctx context.Context, loginId string, ps []string) erro
 		existList := existing.([]string)
 		ps = append(existList, ps...)
 	}
-	m.cac.SetDefault(key, ps)
+	m.cac.Set(key, ps, m.sessionTTL())
 	return nil
 }
 
@@ -66,7 +65,7 @@ func (m *AuthOpt) DelMenu(ctx context.Context, loginId string, ps []string) erro
 			newList = append(newList, p)
 		}
 	}
-	m.cac.SetDefault(key, newList)
+	m.cac.Set(key, newList, m.sessionTTL())
 	return nil
 }
 

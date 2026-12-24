@@ -1,40 +1,44 @@
 <template>
-  <ElDrawer v-model="visible" title="数据权限" size="520px" direction="rtl" @close="handleClose">
-    <div class="role-dept-drawer-body">
-      <ElScrollbar class="role-dept-drawer-scroll">
-        <ElTree
-          ref="treeRef"
-          class="role-dept-tree"
-          :data="deptTree"
-          show-checkbox
-          node-key="id"
-          :default-expand-all="isExpandAll"
-          :default-checked-keys="defaultCheckedKeys"
-          :props="defaultProps"
-          :check-strictly="deptLinkage === 2"
-          @check="handleTreeCheck"
-        >
-          <template #default="{ data }">
-            <span>{{ data.name }}</span>
-          </template>
-        </ElTree>
-      </ElScrollbar>
+  <ElDrawer
+    v-model="visible"
+    title="数据权限"
+    size="520px"
+    direction="rtl"
+    body-class="flex flex-col"
+    destroy-on-close
+    @close="handleClose"
+  >
+    <ElScrollbar class="min-h-0 flex-1">
+      <ElTree
+        ref="treeRef"
+        class="role-dept-tree"
+        :data="deptTree"
+        show-checkbox
+        node-key="id"
+        :default-expand-all="isExpandAll"
+        :default-checked-keys="defaultCheckedKeys"
+        :props="defaultProps"
+        :check-strictly="deptLinkage === 2"
+        @check="handleTreeCheck"
+      >
+        <template #default="{ data }">
+          <span>{{ data.name }}</span>
+        </template>
+      </ElTree>
+    </ElScrollbar>
 
-      <!-- 父子联动配置 -->
-      <div class="role-dept-linkage-row">
-        <span class="linkage-label">父子节点联动：</span>
-        <ElRadioGroup v-model="deptLinkage" size="small">
-          <ElRadio :label="1">联动</ElRadio>
-          <ElRadio :label="2">不联动</ElRadio>
-        </ElRadioGroup>
-      </div>
+    <!-- 父子联动配置 -->
+    <div class="flex flex-wrap shrink-0 items-center justify-end gap-2 py-3">
+      <span>父子节点联动：</span>
+      <ElRadioGroup v-model="deptLinkage" size="small">
+        <ElRadio :label="1">联动</ElRadio>
+        <ElRadio :label="2">不联动</ElRadio>
+      </ElRadioGroup>
     </div>
 
     <template #footer>
       <ElButton @click="toggleExpandAll">{{ isExpandAll ? '全部收起' : '全部展开' }}</ElButton>
-      <ElButton @click="toggleSelectAll" style="margin-left: 8px">{{
-        isSelectAll ? '取消全选' : '全部选择'
-      }}</ElButton>
+      <ElButton @click="toggleSelectAll">{{ isSelectAll ? '取消全选' : '全部选择' }}</ElButton>
       <ElButton type="primary" @click="savePermission">保存</ElButton>
     </template>
   </ElDrawer>
@@ -311,29 +315,6 @@
 </script>
 
 <style scoped lang="scss">
-  /* 抽屉内容整体占满高度，树区域自适应剩余空间 */
-  .role-dept-drawer-body {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-
-  .role-dept-drawer-scroll {
-    flex: 1;
-    min-height: 0;
-  }
-
-  .role-dept-linkage-row {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding-top: 8px;
-  }
-
-  .linkage-label {
-    margin-right: 8px;
-  }
-
   /* 数据权限树：与操作权限树保持一致的复选框与层级缩进 */
   .role-dept-tree {
     :deep(.el-tree-node__content) {

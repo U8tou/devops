@@ -11,7 +11,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统用户_编辑
@@ -24,10 +24,10 @@ import (
 // @Success		200		{object}	r.MyResp{data=EditResp}	"Success"
 // @Failure		500		{object}	r.MyResp					"Failure"
 // @Router			/sys_user/edit [put]
-func Edit(c *fiber.Ctx) error {
+func Edit(c *echo.Context) error {
 	// 请求
 	var rq EditReq
-	err := c.BodyParser(&rq)
+	err := c.Bind(&rq)
 	if err != nil {
 		return err
 	}
@@ -43,7 +43,7 @@ func Edit(c *fiber.Ctx) error {
 	tp := time.Now().Unix()
 
 	var iSysUserImpl = sysuser.Impl()
-	existing, err := iSysUserImpl.Get(c.Context(), rq.Id)
+	existing, err := iSysUserImpl.Get(c.Request().Context(), rq.Id)
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func Edit(c *fiber.Ctx) error {
 	args.Email = rq.Email
 	args.PhoneArea = rq.PhoneArea
 	args.Phone = rq.Phone
-	args.Sex = rq.Sex
+	args.Sex = resolveSex(rq.Sex, existing.Sex)
 	args.Avatar = rq.Avatar
 	args.Password = rq.Password
 	args.Status = rq.Status
@@ -77,7 +77,7 @@ func Edit(c *fiber.Ctx) error {
 	args.Remark = rq.Remark
 	args.UpdateTime = tp
 	args.UpdateBy = loginId
-	affect, err := iSysUserImpl.Edit(c.Context(), &args)
+	affect, err := iSysUserImpl.Edit(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

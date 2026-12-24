@@ -6,17 +6,18 @@ Time:  2025-12-18 17:46:03
 */
 
 type ListReq struct {
-	Current   int      `json:"current" default:"1" validate:"required,min=1,max=999999"` // 页码
-	Size      int      `json:"size" default:"20" validate:"required,min=1,max=999999"`   // 页长
-	Id        string   `json:"id" validate:"omitempty,numeric"`                          // 用户ID
-	UserName  string   `json:"userName" validate:"omitempty,max=30"`                     // 用户账号
-	NickName  string   `json:"nickName" validate:"omitempty,max=30"`                     // 用户昵称
-	Email     string   `json:"email" validate:"omitempty,email,max=50"`                  // 用户邮箱
-	Phone     string   `json:"phone" validate:"omitempty,max=20"`                        // 电话号码
-	Sex       int8     `json:"sex" default:"1" validate:"omitempty,oneof=1 2 3"`         // 用户性别:1_男,2_女,3_未知
-	Status    int8     `json:"status" default:"1" validate:"omitempty,max=1,oneof=1 2"`  // 状态:1_正常,2_停用
-	DeptId    string   `json:"deptId" validate:"omitempty,numeric"`                      // 部门ID
-	TimeRange []string `json:"timeRange" validate:"omitempty,len=2,dive,numeric"`        // 时间范围（创建时间，Unix 秒时间戳区间：[开始,结束]）
+	Current   int      `query:"current" default:"1" validate:"required,min=1,max=999999"` // 页码
+	Size      int      `query:"size" default:"20" validate:"required,min=1,max=999999"`   // 页长
+	Id        string   `query:"id" validate:"omitempty,numeric"`                          // 用户ID
+	UserName  string   `query:"userName" validate:"omitempty,max=30"`                     // 用户账号
+	NickName  string   `query:"nickName" validate:"omitempty,max=30"`                     // 用户昵称
+	Email     string   `query:"email" validate:"omitempty,email,max=50"`                  // 用户邮箱
+	Phone     string   `query:"phone" validate:"omitempty,max=20"`                        // 电话号码
+	PhoneArea string   `query:"phoneArea" validate:"omitempty,max=10"`                    // 电话区号
+	Sex       int8     `query:"sex" default:"1" validate:"omitempty,oneof=1 2 3"`         // 用户性别:1_男,2_女,3_未知
+	Status    int8     `query:"status" default:"1" validate:"omitempty,max=1,oneof=1 2"`  // 状态:1_正常,2_停用
+	DeptId    string   `query:"deptId" validate:"omitempty,numeric"`                      // 部门ID
+	TimeRange []string `query:"timeRange" validate:"omitempty,len=2,dive,numeric"`        // 时间范围（创建时间，Unix 秒时间戳区间：[开始,结束]）
 }
 type ListResp struct {
 	Total string     `json:"total"`
@@ -32,7 +33,7 @@ type ListBody struct {
 	Phone      string   `json:"phone" validate:"required,max=20"`                         // 电话号码
 	Sex        int8     `json:"sex" default:"1" validate:"required,oneof=1 2 3"`          // 用户性别:1_男,2_女,3_未知
 	Avatar     string   `json:"avatar" validate:"required,max=100"`                       // 头像
-	Status     int8     `json:"status" default:"1" validate:"required,max=1,oneof=1 2"`   // 状态:1_正常,2_停用
+	Status     int8     `json:"status" default:"1" validate:"required,max=1,oneof=1 2"`    // 状态:1_正常,2_停用
 	Address    string   `json:"address" validate:"required,max=255"`                      // 联系地址
 	Remark     string   `json:"remark" validate:"required,max=500"`                       // 备注
 	CreateTime string   `json:"createTime" validate:"required"`                           // 创建时间
@@ -57,7 +58,7 @@ type GetResp struct {
 	Phone      string   `json:"phone" validate:"required,max=20"`                         // 电话号码
 	Sex        int8     `json:"sex" default:"1" validate:"required,oneof=1 2 3"`          // 用户性别:1_男,2_女,3_未知
 	Avatar     string   `json:"avatar" validate:"required,max=100"`                       // 头像
-	Status     int8     `json:"status" default:"1" validate:"required,max=1,oneof=1 2"`   // 状态:1_正常,2_停用
+	Status     int8     `json:"status" default:"1" validate:"required,max=1,oneof=1 2"`    // 状态:1_正常,2_停用
 	Address    string   `json:"address" validate:"required,max=255"`                      // 联系地址
 	Remark     string   `json:"remark" validate:"required,max=500"`                       // 备注
 	CreateTime string   `json:"createTime" validate:"required"`                           // 创建时间
@@ -79,10 +80,10 @@ type DelResp struct {
 type AddReq struct {
 	UserName  string `json:"userName" validate:"required,max=30"`                    // 用户账号
 	NickName  string `json:"nickName" validate:"required,max=30"`                    // 用户昵称
-	Email     string `json:"email" validate:"omitempty,email,max=50"`                 // 用户邮箱（选填）
-	PhoneArea string `json:"phoneArea" default:"+86" validate:"required,max=10"`     // 电话区号
-	Phone     string `json:"phone" validate:"required,max=20"`                       // 电话号码
-	Sex       int8   `json:"sex" default:"1" validate:"required,oneof=1 2 3"`        // 用户性别:1_男,2_女,3_未知
+	Email     string `json:"email" validate:"required,email,max=50" format:"email"`  // 用户邮箱
+	PhoneArea string `json:"phoneArea" default:"+86" validate:"omitempty,max=10"`    // 电话区号
+	Phone     string `json:"phone" validate:"required,max=20,mobile_cn=PhoneArea"`   // 手机号
+	Sex       int8   `json:"sex" default:"3" validate:"omitempty,oneof=1 2 3"`       // 用户性别:1_男,2_女,3_未知
 	Avatar    string `json:"avatar" validate:"omitempty,max=100"`                    // 头像
 	Password  string `json:"password" validate:"required,min=6,max=100"`             // 密码
 	Status    int8   `json:"status" default:"1" validate:"required,max=1,oneof=1 2"` // 状态:1_正常,2_停用
@@ -97,10 +98,10 @@ type EditReq struct {
 	Id        string `json:"id" validate:"required,numeric"`                         // 用户ID
 	UserName  string `json:"userName" validate:"required,max=30"`                    // 用户账号
 	NickName  string `json:"nickName" validate:"required,max=30"`                    // 用户昵称
-	Email     string `json:"email" validate:"omitempty,email,max=50"`                 // 用户邮箱（选填）
-	PhoneArea string `json:"phoneArea" default:"+86" validate:"required,max=10"`     // 电话区号
-	Phone     string `json:"phone" validate:"required,max=20"`                       // 电话号码
-	Sex       int8   `json:"sex" default:"1" validate:"required,oneof=1 2 3"`        // 用户性别:1_男,2_女,3_未知
+	Email     string `json:"email" validate:"omitempty,email,max=50"`                // 用户邮箱（选填）
+	PhoneArea string `json:"phoneArea" default:"+86" validate:"omitempty,max=10"`    // 电话区号
+	Phone     string `json:"phone" validate:"omitempty,max=20"`                      // 电话号码（选填）
+	Sex       int8   `json:"sex" validate:"omitempty,oneof=1 2 3"`                   // 用户性别:1_男,2_女,3_未知，未传时保留原值，未设置时为未知
 	Avatar    string `json:"avatar" validate:"omitempty,max=100"`                    // 头像
 	Password  string `json:"password" validate:"omitempty,min=6,max=100"`            // 密码，空表示不修改
 	Status    int8   `json:"status" default:"1" validate:"required,max=1,oneof=1 2"` // 状态:1_正常,2_停用
@@ -109,6 +110,16 @@ type EditReq struct {
 }
 type EditResp struct {
 	Affect string `json:"affect"` // 影响条数
+}
+
+func resolveSex(requested, current int8) int8 {
+	if requested != 0 {
+		return requested
+	}
+	if current == 1 || current == 2 {
+		return current
+	}
+	return 3
 }
 
 // ResetPasswordReq 重置密码请求

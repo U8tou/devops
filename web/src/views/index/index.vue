@@ -1,18 +1,28 @@
 <!-- 布局容器 -->
 <template>
   <div class="app-layout">
-    <aside id="app-sidebar">
-      <ArtSidebarMenu />
-    </aside>
+    <div id="app-header">
+      <ArtHeaderBar />
+    </div>
 
-    <main id="app-main">
-      <div id="app-header">
-        <ArtHeaderBar />
+    <div class="app-layout-body">
+      <aside v-if="!isPublicHome" id="app-sidebar">
+        <ArtSidebarMenu />
+      </aside>
+
+      <div class="app-workspace">
+        <div v-if="!isPublicHome" id="app-worktabs">
+          <ArtWorkTab />
+        </div>
+
+        <main id="app-main">
+          <div id="app-content">
+            <PublicHome v-if="isPublicHome" />
+            <ArtPageContent v-else />
+          </div>
+        </main>
       </div>
-      <div id="app-content">
-        <ArtPageContent />
-      </div>
-    </main>
+    </div>
 
     <div id="app-global">
       <ArtGlobalComponent />
@@ -21,13 +31,16 @@
 </template>
 
 <script setup lang="ts">
+  import PublicHome from '@views/home/index.vue'
   import { useUserStore } from '@/store/modules/user'
   import { connectSse, disconnectSse } from '@/utils/sse'
   import { watch } from 'vue'
 
   defineOptions({ name: 'AppLayout' })
 
+  const route = useRoute()
   const userStore = useUserStore()
+  const isPublicHome = computed(() => route.path === '/')
 
   // 登录后注册 SSE，监听 accessToken 变化以建立连接（有 token 为登录用户定向推送）
   watch(

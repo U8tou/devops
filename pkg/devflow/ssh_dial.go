@@ -36,10 +36,15 @@ func DialSSH(ctx context.Context, addr, username, password, privateKeyPEM, authT
 		auth = []ssh.AuthMethod{ssh.PublicKeys(signer)}
 	}
 
+	hostKeyCallback, err := sshHostKeyCallback()
+	if err != nil {
+		return nil, err
+	}
+
 	cfg := &ssh.ClientConfig{
 		User:            username,
 		Auth:            auth,
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		HostKeyCallback: hostKeyCallback,
 		Timeout:         sshDialTimeout,
 	}
 

@@ -9,7 +9,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		岗位_编辑
@@ -21,9 +21,9 @@ import (
 // @Param			message	body		EditReq	true	"Request Parameters"
 // @Success		200		{object}	r.MyResp{data=EditResp}
 // @Router			/sys_post/edit [put]
-func Edit(c *fiber.Ctx) error {
+func Edit(c *echo.Context) error {
 	var rq EditReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
@@ -40,7 +40,7 @@ func Edit(c *fiber.Ctx) error {
 	args.Status = rq.Status
 	args.UpdateBy = loginId
 	impl := syspost.Impl()
-	affect, err := impl.Edit(c.Context(), &args)
+	affect, err := impl.Edit(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

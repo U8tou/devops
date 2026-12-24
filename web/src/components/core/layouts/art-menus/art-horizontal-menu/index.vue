@@ -1,16 +1,21 @@
 <!-- 水平菜单 -->
 <template>
-  <div class="flex-1 overflow-hidden">
+  <div
+    class="horizontal-menu flex-1 overflow-hidden"
+    :class="['horizontal-menu-' + menuThemeType, { 'is-dark': isDark }]"
+  >
     <ElMenu
+      router
       :ellipsis="true"
       mode="horizontal"
       :default-active="routerPath"
-      :text-color="isDark ? 'var(--art-gray-800)' : 'var(--art-gray-700)'"
+      :text-color="'var(--horizontal-menu-text-color)'"
+      active-text-color="var(--theme-color)"
       :popper-offset="-6"
       background-color="transparent"
       :show-timeout="50"
       :hide-timeout="50"
-      popper-class="horizontal-menu-popper"
+      :popper-class="'horizontal-menu-popper horizontal-menu-' + menuThemeType + '-popper'"
       class="w-full border-none"
     >
       <HorizontalSubmenu
@@ -32,7 +37,7 @@
   defineOptions({ name: 'ArtHorizontalMenu' })
 
   const settingStore = useSettingStore()
-  const { isDark } = storeToRefs(settingStore)
+  const { menuThemeType, isDark } = storeToRefs(settingStore)
 
   interface Props {
     /** 菜单列表数据 */
@@ -91,6 +96,71 @@
 </script>
 
 <style scoped>
+  .horizontal-menu {
+    --horizontal-menu-text-color: var(--art-gray-700);
+    --horizontal-menu-hover-color: var(--art-hover-color);
+
+    :deep(.el-menu-item),
+    :deep(.el-sub-menu__title) {
+      color: var(--horizontal-menu-text-color) !important;
+      border-radius: 6px;
+      transition:
+        color 0.2s ease,
+        background-color 0.2s ease;
+
+      &:hover,
+      &:focus-visible {
+        color: var(--theme-color) !important;
+        background-color: var(--horizontal-menu-hover-color) !important;
+      }
+    }
+
+    :deep(.el-menu-item.is-active),
+    :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+      color: var(--theme-color) !important;
+    }
+
+    &.horizontal-menu-design {
+      :deep(.el-menu-item.is-active),
+      :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+        background-color: var(--el-color-primary-light-9) !important;
+        border-bottom-color: transparent !important;
+      }
+
+      &.is-dark {
+        :deep(.el-menu-item.is-active),
+        :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+          background-color: var(--art-el-active-color) !important;
+        }
+      }
+    }
+
+    &.horizontal-menu-light {
+      :deep(.el-menu-item.is-active),
+      :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+        background-color: transparent !important;
+        border-bottom: 2px solid var(--theme-color) !important;
+      }
+    }
+
+    &.horizontal-menu-dark {
+      :deep(.el-menu-item.is-active),
+      :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+        color: #fff !important;
+        background-color: #3b3b3b !important;
+        border-bottom-color: transparent !important;
+      }
+
+      &.is-dark {
+        :deep(.el-menu-item.is-active),
+        :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+          color: var(--theme-color) !important;
+          background-color: #27282d !important;
+        }
+      }
+    }
+  }
+
   /* Remove el-menu bottom border */
   :deep(.el-menu) {
     border-bottom: none !important;

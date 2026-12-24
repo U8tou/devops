@@ -1,25 +1,31 @@
 <template>
-  <ElDrawer v-model="visible" title="绑定角色" size="520px" direction="rtl" @close="handleClose">
-    <div class="user-role-drawer-body">
-      <ElScrollbar class="user-role-drawer-scroll">
-        <ElTree
-          ref="treeRef"
-          :data="roleTree"
-          show-checkbox
-          node-key="id"
-          :default-expand-all="isExpandAll"
-          :default-checked-keys="defaultCheckedKeys"
-          :props="defaultProps"
-          check-strictly
-        >
-          <template #default="{ data }">
-            <div style="display: flex; align-items: center">
-              <span>{{ data.name }}</span>
-            </div>
-          </template>
-        </ElTree>
-      </ElScrollbar>
-    </div>
+  <ElDrawer
+    v-model="visible"
+    title="绑定角色"
+    size="520px"
+    direction="rtl"
+    body-class="flex flex-col"
+    destroy-on-close
+    @close="handleClose"
+  >
+    <ElScrollbar class="min-h-0 flex-1">
+      <ElTree
+        ref="treeRef"
+        :data="roleTree"
+        show-checkbox
+        node-key="id"
+        :default-expand-all="isExpandAll"
+        :default-checked-keys="defaultCheckedKeys"
+        :props="defaultProps"
+        check-strictly
+      >
+        <template #default="{ data }">
+          <div style="display: flex; align-items: center">
+            <span>{{ data.name }}</span>
+          </div>
+        </template>
+      </ElTree>
+    </ElScrollbar>
 
     <template #footer>
       <ElButton @click="toggleSelectAll">{{ isSelectAll ? '取消全选' : '全部选择' }}</ElButton>
@@ -215,19 +221,3 @@
     isSelectAll.value = !isSelectAll.value
   }
 </script>
-
-<style scoped lang="scss">
-  /* 抽屉内容整体占满高度，树区域自适应剩余空间 */
-  .user-role-drawer-body {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-
-  .user-role-drawer-scroll {
-    flex: 1;
-    min-height: 0;
-  }
-
-  /* 目前不需要额外的父子联动配置样式 */
-</style>

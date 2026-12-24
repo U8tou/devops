@@ -9,7 +9,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统角色_新增
@@ -22,10 +22,10 @@ import (
 // @Success		200		{object}	r.MyResp{data=AddResp}	"Success"
 // @Failure		500		{object}	r.MyResp					"Failure"
 // @Router			/sys_role/add [post]
-func Add(c *fiber.Ctx) error {
+func Add(c *echo.Context) error {
 	// 请求
 	var rq AddReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	err := validator.Struct(rq)
@@ -44,7 +44,7 @@ func Add(c *fiber.Ctx) error {
 	args.CreateBy = loginId
 	args.UpdateBy = loginId
 	var iSysRoleImpl = sysrole.Impl()
-	id, err := iSysRoleImpl.Add(c.Context(), &args)
+	id, err := iSysRoleImpl.Add(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

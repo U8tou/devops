@@ -149,6 +149,15 @@ definitions:
       - userName
       - userType
     type: object
+  sysauth.LoginCaptchaResp:
+    properties:
+      codeId:
+        type: string
+      enabled:
+        type: boolean
+      image:
+        type: string
+    type: object
   sysauth.LoginReq:
     properties:
       code:
@@ -187,6 +196,87 @@ definitions:
     required:
       - refreshToken
     type: object
+  sysauth.RegisterReq:
+    properties:
+      code:
+        description: 启用认证通知时必填
+        type: string
+      email:
+        description: 用户邮箱
+        format: email
+        maxLength: 50
+        type: string
+      password:
+        description: 密码
+        maxLength: 20
+        minLength: 6
+        type: string
+      phone:
+        description: 不含区号的手机号
+        maxLength: 14
+        minLength: 4
+        type: string
+      phoneArea:
+        default: '+86'
+        description: 手机号区号，默认 +86
+        maxLength: 5
+        type: string
+      userName:
+        description: 用户名
+        maxLength: 20
+        minLength: 3
+        type: string
+    required:
+      - email
+      - password
+      - phone
+      - userName
+    type: object
+  sysauth.RegisterResp:
+    properties:
+      userName:
+        description: 注册成功的用户名
+        type: string
+    type: object
+  sysauth.ResetPasswordReq:
+    properties:
+      code:
+        type: string
+      newPassword:
+        maxLength: 20
+        minLength: 6
+        type: string
+      userName:
+        maxLength: 30
+        type: string
+    required:
+      - code
+      - newPassword
+      - userName
+    type: object
+  sysauth.SendCodeResp:
+    properties:
+      maskedRecipient:
+        type: string
+    type: object
+  sysauth.SendCodeReq:
+    properties:
+      contact:
+        description: 注册时填写的邮箱或手机号，重置密码时忽略
+        maxLength: 50
+        type: string
+      purpose:
+        enum:
+          - register
+          - reset
+        type: string
+      userName:
+        maxLength: 30
+        type: string
+    required:
+      - purpose
+      - userName
+    type: object
   sysauth.UpdateProfileReq:
     properties:
       address:
@@ -221,6 +311,18 @@ definitions:
     properties:
       avatar:
         description: 头像地址（相对路径或完整 URL）
+        type: string
+    type: object
+  sysauth.VerificationResp:
+    properties:
+      cooldown:
+        description: 再次获取验证码等待秒数
+        type: integer
+      notify:
+        enum:
+          - none
+          - email
+          - sms
         type: string
     type: object
   sysdept.AddReq:
@@ -823,11 +925,9 @@ definitions:
         description: 头像
         maxLength: 100
         type: string
-      deleteTime:
-        description: 删除时间
-        type: string
       email:
         description: 用户邮箱
+        format: email
         maxLength: 50
         type: string
       nickName:
@@ -840,7 +940,7 @@ definitions:
         minLength: 6
         type: string
       phone:
-        description: 电话号码
+        description: 手机号
         maxLength: 20
         type: string
       phoneArea:
@@ -853,7 +953,7 @@ definitions:
         maxLength: 500
         type: string
       sex:
-        default: 1
+        default: 3
         description: 用户性别:1_男,2_女,3_未知
         enum:
           - 1
@@ -872,25 +972,13 @@ definitions:
         description: 用户账号
         maxLength: 30
         type: string
-      userType:
-        default: '00'
-        description: 用户类型:00_系统用户
-        enum:
-          - '00'
-        maxLength: 2
-        type: string
     required:
-      - address
       - email
       - nickName
       - password
       - phone
-      - phoneArea
-      - remark
-      - sex
       - status
       - userName
-      - userType
     type: object
   sysuser.AddResp:
     properties:
@@ -986,11 +1074,8 @@ definitions:
         description: 头像
         maxLength: 100
         type: string
-      deleteTime:
-        description: 删除时间
-        type: string
       email:
-        description: 用户邮箱
+        description: 用户邮箱（选填）
         maxLength: 50
         type: string
       id:
@@ -1006,7 +1091,7 @@ definitions:
         minLength: 6
         type: string
       phone:
-        description: 电话号码
+        description: 电话号码（选填）
         maxLength: 20
         type: string
       phoneArea:
@@ -1019,8 +1104,7 @@ definitions:
         maxLength: 500
         type: string
       sex:
-        default: 1
-        description: 用户性别:1_男,2_女,3_未知
+        description: 用户性别:1_男,2_女,3_未知，未传时保留原值，未设置时为未知
         enum:
           - 1
           - 2
@@ -1038,25 +1122,11 @@ definitions:
         description: 用户账号
         maxLength: 30
         type: string
-      userType:
-        default: '00'
-        description: 用户类型:00_系统用户
-        enum:
-          - '00'
-        maxLength: 2
-        type: string
     required:
-      - address
-      - email
       - id
       - nickName
-      - phone
-      - phoneArea
-      - remark
-      - sex
       - status
       - userName
-      - userType
     type: object
   sysuser.EditResp:
     properties:
@@ -1449,6 +1519,23 @@ paths:
       summary: 系统认证_登入信息
       tags:
         - SysAuthApi
+  /sys_auth/captcha:
+    get:
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: OK
+          schema:
+            allOf:
+              - $ref: '#/definitions/resp.MyResp'
+              - properties:
+                  data:
+                    $ref: '#/definitions/sysauth.LoginCaptchaResp'
+                type: object
+      summary: 获取登录图形验证码
+      tags:
+        - SysAuthApi
   /sys_auth/login:
     post:
       consumes:
@@ -1550,6 +1637,101 @@ paths:
           schema:
             $ref: '#/definitions/resp.MyResp'
       summary: 系统认证_Token刷新
+      tags:
+        - SysAuthApi
+  /sys_auth/register:
+    post:
+      consumes:
+        - application/json
+      description: 用户注册（公开接口，无需登录）
+      parameters:
+        - description: Request Parameters
+          in: body
+          name: args
+          required: true
+          schema:
+            $ref: '#/definitions/sysauth.RegisterReq'
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: Success
+          schema:
+            allOf:
+              - $ref: '#/definitions/resp.MyResp'
+              - properties:
+                  data:
+                    $ref: '#/definitions/sysauth.RegisterResp'
+                type: object
+        '500':
+          description: Failure
+          schema:
+            $ref: '#/definitions/resp.MyResp'
+      summary: 系统认证_注册
+      tags:
+        - SysAuthApi
+  /sys_auth/reset_password:
+    post:
+      consumes:
+        - application/json
+      parameters:
+        - description: 账号、验证码和新密码
+          in: body
+          name: args
+          required: true
+          schema:
+            $ref: '#/definitions/sysauth.ResetPasswordReq'
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/resp.MyResp'
+      summary: 通过已绑定的邮箱或手机号重置密码
+      tags:
+        - SysAuthApi
+  /sys_auth/send_code:
+    post:
+      consumes:
+        - application/json
+      parameters:
+        - description: 验证码用途和账号，注册时还需提供联系方式
+          in: body
+          name: args
+          required: true
+          schema:
+            $ref: '#/definitions/sysauth.SendCodeReq'
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: OK
+          schema:
+            allOf:
+              - $ref: '#/definitions/resp.MyResp'
+              - properties:
+                  data:
+                    $ref: '#/definitions/sysauth.SendCodeResp'
+                type: object
+      summary: 获取注册或重置密码验证码
+      tags:
+        - SysAuthApi
+  /sys_auth/verification:
+    get:
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: OK
+          schema:
+            allOf:
+              - $ref: '#/definitions/resp.MyResp'
+              - properties:
+                  data:
+                    $ref: '#/definitions/sysauth.VerificationResp'
+                type: object
+      summary: 认证通知方式
       tags:
         - SysAuthApi
   /sys_dept/add:
@@ -2691,6 +2873,11 @@ paths:
           maxLength: 20
           name: phone
           type: string
+        - description: 电话区号
+          in: query
+          maxLength: 10
+          name: phoneArea
+          type: string
         - default: 1
           description: 用户性别:1_男,2_女,3_未知
           enum:
@@ -2840,6 +3027,11 @@ paths:
           in: query
           maxLength: 20
           name: phone
+          type: string
+        - description: 电话区号
+          in: query
+          maxLength: 10
+          name: phoneArea
           type: string
         - default: 1
           description: 用户性别:1_男,2_女,3_未知

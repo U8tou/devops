@@ -1,7 +1,6 @@
 package gen
 
 import (
-	"pkg/gen/core"
 	"testing"
 
 	_ "github.com/go-sql-driver/mysql"
@@ -13,7 +12,7 @@ func TestSomething(t *testing.T) {
 	// 如 SysUser(system简写Sys), 模块名就为system
 	// 如 AppUser, 模块名就为app
 	// 导入包时，sys/** app/**
-	core.CreateCode(SysPost{}, "系统岗位")
+	// core.CreateCode(SysPost{}, "系统岗位")
 }
 
 type SysUser struct {

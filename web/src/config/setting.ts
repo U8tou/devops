@@ -28,11 +28,13 @@ import { SystemThemeEnum, MenuThemeEnum, MenuTypeEnum, ContainerWidthEnum } from
  */
 export const SETTING_DEFAULT_CONFIG = {
   /** 菜单类型 */
-  menuType: MenuTypeEnum.LEFT,
+  menuType: MenuTypeEnum.TOP_LEFT,
   /** 菜单展开宽度 */
-  menuOpenWidth: 230,
+  menuOpenWidth: 180,
   /** 菜单是否展开 */
   menuOpen: true,
+  /** 固定侧边菜单，取消固定后悬停临时展开 */
+  menuPinned: true,
   /** 双菜单是否显示文本 */
   dualMenuShowText: false,
   /** 系统主题类型 */
@@ -50,13 +52,13 @@ export const SETTING_DEFAULT_CONFIG = {
   /** 是否显示刷新按钮 */
   showRefreshButton: true,
   /** 是否显示面包屑 */
-  showCrumbs: true,
+  showCrumbs: false,
   /** 是否显示工作台标签 */
   showWorkTab: true,
   /** 是否显示语言切换 */
   showLanguage: true,
   /** 是否显示进度条 */
-  showNprogress: false,
+  showNprogress: true,
   /** 是否显示节日文本 */
   showFestivalText: false,
   /** 是否显示水印 */

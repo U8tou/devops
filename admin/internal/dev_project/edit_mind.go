@@ -9,12 +9,12 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
-func EditMind(c *fiber.Ctx) error {
+func EditMind(c *echo.Context) error {
 	var rq EditMindReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
@@ -25,7 +25,7 @@ func EditMind(c *fiber.Ctx) error {
 		return err
 	}
 	impl := devimpl.Impl()
-	existing, err := impl.Get(c.Context(), rq.Id)
+	existing, err := impl.Get(c.Request().Context(), rq.Id)
 	if err != nil {
 		return err
 	}
@@ -36,7 +36,7 @@ func EditMind(c *fiber.Ctx) error {
 		return err
 	}
 	id := datacv.StrToInt(rq.Id)
-	affect, err := impl.EditMind(c.Context(), id, rq.MindJson, loginId)
+	affect, err := impl.EditMind(c.Request().Context(), id, rq.MindJson, loginId)
 	if err != nil {
 		return err
 	}

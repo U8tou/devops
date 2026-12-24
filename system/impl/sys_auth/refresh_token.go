@@ -6,14 +6,25 @@ import (
 	"system/model"
 )
 
-// RefreshToken 使用 RefreshToken 换取新的 AccessToken
-func (_ *SysAuthImpl) RefreshToken(ctx context.Context, device string, refreshToken string) (*model.LoginResp, error) {
+// RefreshToken 校验续签凭证并同步当前授权，之后再签发新的访问令牌。
+func (m *SysAuthImpl) RefreshToken(ctx context.Context, device string, refreshToken string) (*model.RefreshTokenResp, error) {
+	loginID := auth.CheckRefreshToken(ctx, device, refreshToken)
+	if loginID == "" {
+		return nil, auth.ErrTokenInvalid
+	}
+	info, err := m.Info(ctx, loginID)
+	if err != nil {
+		return nil, err
+	}
 	newAccessToken, err := auth.RefreshToken(ctx, device, refreshToken)
 	if err != nil {
 		return nil, err
 	}
-	return &model.LoginResp{
-		Token:        newAccessToken,
-		RefreshToken: refreshToken, // 原 RefreshToken 保持不变
+	return &model.RefreshTokenResp{
+		LoginResp: model.LoginResp{Token: newAccessToken, RefreshToken: refreshToken},
+		UserType:  info.UserType,
+		Roles:     info.Roles,
+		Menus:     info.Menus,
+		Buttons:   info.Buttons,
 	}, nil
 }

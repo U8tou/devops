@@ -1,6 +1,9 @@
 <!-- 混合菜单 -->
 <template>
-  <div class="relative box-border flex-c w-full overflow-hidden">
+  <nav
+    class="mixed-menu relative box-border flex-c w-full overflow-hidden"
+    :class="['mixed-menu-' + menuThemeType, { 'is-dark': isDark }]"
+  >
     <!-- 左侧滚动按钮 -->
     <div v-show="showLeftArrow" class="button-arrow" @click="scroll('left')">
       <ElIcon>
@@ -16,29 +19,19 @@
       @scroll="handleScroll"
       @wheel="handleWheel"
     >
-      <div class="box-border flex-c flex-shrink-0 flex-nowrap h-15 whitespace-nowrap">
-        <template v-for="item in processedMenuList" :key="item.meta.title">
-          <div
+      <div class="box-border flex-c flex-nowrap h-15 gap-1 whitespace-nowrap">
+        <template v-for="item in processedMenuList" :key="item.path">
+          <button
             v-if="!item.meta.isHide"
-            class="menu-item relative flex-shrink-0 h-10 px-3 text-sm flex-c c-p hover:text-theme"
-            :class="{
-              'menu-item-active text-theme': item.isActive
-            }"
-            @click="handleMenuJump(item, false)"
+            type="button"
+            class="menu-item relative flex-c shrink-0 h-10 gap-1.5 px-3 text-sm c-p transition-colors focus-visible:text-theme"
+            :aria-current="item.isActive ? 'page' : undefined"
+            @click="handleMenuJump(router, item)"
           >
-            <ArtSvgIcon
-              :icon="item.meta.icon"
-              class="text-lg text-g-700 dark:text-g-800 mr-1"
-              :class="item.isActive && '!text-theme'"
-            />
-            <span
-              class="text-md text-g-700 dark:text-g-800"
-              :class="item.isActive && '!text-theme'"
-            >
-              {{ item.formattedTitle }}
-            </span>
-            <div v-if="item.meta.showBadge" class="art-badge art-badge-mixed" />
-          </div>
+            <ArtSvgIcon :icon="item.meta.icon" class="text-lg" />
+            <span>{{ item.formattedTitle }}</span>
+            <span v-if="item.meta.showBadge" class="art-badge art-badge-mixed" />
+          </button>
         </template>
       </div>
     </ElScrollbar>
@@ -49,7 +42,7 @@
         <ArrowRight />
       </ElIcon>
     </div>
-  </div>
+  </nav>
 </template>
 
 <script setup lang="ts">
@@ -59,6 +52,7 @@
   import { formatMenuTitle } from '@/utils/router'
   import { handleMenuJump } from '@/utils/navigation'
   import type { AppRouteRecord } from '@/types/router'
+  import { useSettingStore } from '@/store/modules/setting'
 
   defineOptions({ name: 'ArtMixedMenu' })
 
@@ -74,7 +68,10 @@
 
   type ScrollDirection = 'left' | 'right'
 
+  const router = useRouter()
   const route = useRoute()
+  const settingStore = useSettingStore()
+  const { menuThemeType, isDark } = storeToRefs(settingStore)
 
   const props = withDefaults(defineProps<Props>(), {
     list: () => []
@@ -227,6 +224,64 @@
 <style scoped>
   @reference '@styles/core/tailwind.css';
 
+  .mixed-menu {
+    --mixed-menu-text-color: var(--art-gray-700);
+    --mixed-menu-hover-color: var(--art-hover-color);
+
+    transition: background-color 0.2s ease;
+
+    .menu-item {
+      color: var(--mixed-menu-text-color);
+      border-radius: 6px;
+
+      &:hover,
+      &:focus-visible {
+        color: var(--theme-color);
+        background-color: var(--mixed-menu-hover-color);
+      }
+    }
+
+    .menu-item[aria-current='page'] {
+      font-weight: 500;
+      color: var(--theme-color);
+    }
+
+    &.mixed-menu-design {
+      .menu-item[aria-current='page'] {
+        background-color: var(--el-color-primary-light-9);
+      }
+
+      &.is-dark .menu-item[aria-current='page'] {
+        background-color: var(--art-el-active-color);
+      }
+    }
+
+    &.mixed-menu-light {
+      .menu-item[aria-current='page']::after {
+        position: absolute;
+        right: 12px;
+        bottom: 0;
+        left: 12px;
+        height: 2px;
+        content: '';
+        background-color: currentcolor;
+        border-radius: 2px;
+      }
+    }
+
+    &.mixed-menu-dark {
+      .menu-item[aria-current='page'] {
+        color: #fff;
+        background-color: #3b3b3b;
+      }
+
+      &.is-dark .menu-item[aria-current='page'] {
+        color: var(--theme-color);
+        background-color: #27282d;
+      }
+    }
+  }
+
   .button-arrow {
     @apply absolute 
     top-1/2
@@ -257,18 +312,6 @@
     flex: 1;
     min-width: 0;
     margin: 0 50px 0 30px;
-  }
-
-  .menu-item-active::after {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: 40px;
-    height: 2px;
-    margin: auto;
-    content: '';
-    background-color: var(--theme-color);
   }
 
   @media (width <= 1440px) {

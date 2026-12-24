@@ -1,43 +1,82 @@
 package middleware
 
 import (
-	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 var sensitiveRoutes = map[string]bool{
 	"/api/sys_auth/login":           true,
+	"/api/sys_auth/register":        true,
+	"/api/sys_auth/send_code":       true,
+	"/api/sys_auth/reset_password":  true,
 	"/api/sys_auth/change_password": true,
+	"/api/sys_auth/refresh_token":   true,
+	"/api/sys_auth/logout":          true,
 	"/api/sys_user/reset_pwd":       true,
 	"/api/sys_user/import":          true,
 }
 
-// Oper 操作记录中间件
-func Oper(log ...string) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		start := time.Now()
-		err := c.Next()
-		elapsed := time.Since(start)
+var sensitiveQueryKeys = map[string]bool{
+	"authorization": true,
+	"token":         true,
+	"accesstoken":   true,
+	"refreshtoken":  true,
+	"password":      true,
+	"secret":        true,
+	"secretkey":     true,
+	"apikey":        true,
+	"key":           true,
+}
 
-		method := c.Method()
-		path := c.Path()
+func Oper() echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			start := time.Now()
+			err := next(c)
+			elapsed := time.Since(start)
 
-		fmt.Printf("[%s] %s %s %d %s\n", time.Now().Format("15:04:05"), method, path, c.Response().StatusCode(), elapsed)
-
-		if !sensitiveRoutes[strings.ToLower(path)] {
-			if method == "GET" {
-				fmt.Printf("  Query: %s\n", c.Context().QueryArgs())
-			} else if strings.Contains(c.Get("Content-Type"), "application/json") {
-				fmt.Printf("  Body: %s\n", string(c.Body()))
+			path := c.Request().URL.Path
+			status := 0
+			if res, unwrapErr := echo.UnwrapResponse(c.Response()); unwrapErr == nil {
+				status = res.Status
 			}
+			attrs := []any{
+				"method", c.Request().Method,
+				"path", path,
+				"status", status,
+				"elapsed", elapsed.String(),
+			}
+			if !sensitiveRoutes[strings.ToLower(path)] && c.Request().Method == http.MethodGet {
+				if query := sanitizedQuery(c.QueryParams()); query != "" {
+					attrs = append(attrs, "query", query)
+				}
+			}
+			if err != nil {
+				attrs = append(attrs, "error", err.Error())
+			}
+			slog.Info("operation", attrs...)
+			return err
 		}
-
-		if err != nil {
-			fmt.Printf("  Error: %s\n", err.Error())
-		}
-		return err
 	}
+}
+
+func sanitizedQuery(values url.Values) string {
+	if len(values) == 0 {
+		return ""
+	}
+	cloned := make(url.Values, len(values))
+	for k, v := range values {
+		if sensitiveQueryKeys[strings.ToLower(k)] {
+			cloned[k] = []string{"***"}
+			continue
+		}
+		cloned[k] = append([]string(nil), v...)
+	}
+	return cloned.Encode()
 }

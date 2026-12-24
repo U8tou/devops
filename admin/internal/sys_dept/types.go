@@ -1,17 +1,17 @@
 package sysdept
 
 type ListReq struct {
-	Current int    `json:"current" default:"1" validate:"required,min=1,max=999999"` // 页码
-	Size    int    `json:"size" default:"20" validate:"required,min=1,max=999999"`   // 页长
-	Id      string `json:"id" `                                                      // ID
-	Pid     string `json:"pid" `                                                     // 上级部门ID
-	Name    string `json:"name" `                                                    // 部门名称
-	Profile string `json:"profile,omitempty" `                                       // 部门简介
-	Leader  string `json:"leader" `                                                  // 负责人
-	Phone   string `json:"phone" `                                                   // 负责人电话
-	Email   string `json:"email" `                                                   // 负责人邮箱
-	Sort    int    `json:"sort" `                                                    // 排序
-	Status  int8   `json:"status,omitempty" validate:"omitempty,oneof=1 2"`          // 状态:1_正常,0_停用
+	Current int    `query:"current" default:"1" validate:"required,min=1,max=999999"` // 页码
+	Size    int    `query:"size" default:"20" validate:"required,min=1,max=999999"`   // 页长
+	Id      string `query:"id"`                                                       // ID
+	Pid     string `query:"pid"`                                                      // 上级部门ID
+	Name    string `query:"name"`                                                     // 部门名称
+	Profile string `query:"profile"`                                                  // 部门简介
+	Leader  string `query:"leader"`                                                   // 负责人
+	Phone   string `query:"phone"`                                                    // 负责人电话
+	Email   string `query:"email"`                                                    // 负责人邮箱
+	Sort    int    `query:"sort"`                                                     // 排序
+	Status  int8   `query:"status" validate:"omitempty,oneof=1 2"`                    // 状态:1_正常,0_停用
 }
 
 type ListResp struct {
@@ -34,7 +34,7 @@ type ListBody struct {
 }
 
 type GetReq struct {
-	Id string `json:"id" validate:"required,number"`
+	Id string `query:"id" validate:"required,number"`
 }
 
 type GetResp struct {

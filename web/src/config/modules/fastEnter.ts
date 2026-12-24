@@ -31,11 +31,11 @@ const fastEnterConfig: FastEnterConfig = {
     {
       name: '更新日志',
       description: '版本更新与变更记录',
-      icon: 'ri:gamepad-line',
+      icon: 'ri:history-line',
       iconColor: '#38C0FC',
       enabled: true,
       order: 3,
-      routeName: 'ChangeLog'
+      action: 'open-changelog'
     }
   ],
   // 快速链接

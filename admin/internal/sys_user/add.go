@@ -3,6 +3,7 @@ package sysuser
 import (
 	"pkg/constx"
 	r "pkg/resp"
+	"strings"
 	sysuser "system/impl/sys_user"
 	"system/model"
 	"time"
@@ -11,7 +12,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统用户_新增
@@ -24,13 +25,16 @@ import (
 // @Success		200		{object}	r.MyResp{data=AddResp}	"Success"
 // @Failure		500		{object}	r.MyResp					"Failure"
 // @Router			/sys_user/add [post]
-func Add(c *fiber.Ctx) error {
+func Add(c *echo.Context) error {
 	// 请求
 	var rq AddReq
-	err := c.BodyParser(&rq)
+	err := c.Bind(&rq)
 	if err != nil {
 		return err
 	}
+	rq.Email = strings.TrimSpace(rq.Email)
+	rq.Phone = strings.TrimSpace(rq.Phone)
+	rq.PhoneArea = strings.TrimSpace(rq.PhoneArea)
 	err = validator.Struct(rq)
 	if err != nil {
 		return err
@@ -49,8 +53,11 @@ func Add(c *fiber.Ctx) error {
 	args.UserType = model.UserTypeNormal
 	args.Email = rq.Email
 	args.PhoneArea = rq.PhoneArea
+	if args.PhoneArea == "" {
+		args.PhoneArea = "+86"
+	}
 	args.Phone = rq.Phone
-	args.Sex = rq.Sex
+	args.Sex = resolveSex(rq.Sex, 0)
 	args.Avatar = rq.Avatar
 	args.Password = rq.Password
 	args.Status = rq.Status
@@ -61,7 +68,7 @@ func Add(c *fiber.Ctx) error {
 	args.UpdateTime = tp
 	args.UpdateBy = loginId
 	var iSysUserImpl = sysuser.Impl()
-	affect, err := iSysUserImpl.Add(c.Context(), &args)
+	affect, err := iSysUserImpl.Add(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

@@ -4,16 +4,19 @@
       size="300px"
       v-model="visible"
       :lock-scroll="true"
-      :with-header="false"
+      :title="$t('topBar.user.settings')"
       :before-close="handleClose"
       :destroy-on-close="false"
       modal-class="setting-modal"
       @open="handleOpen"
       @close="handleDrawerClose"
     >
-      <div class="drawer-con">
+      <div class="drawer-con pb-2">
         <slot />
       </div>
+      <template #footer>
+        <slot name="footer" />
+      </template>
     </ElDrawer>
   </div>
 </template>

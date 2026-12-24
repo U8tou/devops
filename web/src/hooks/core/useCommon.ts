@@ -16,8 +16,10 @@
  */
 
 import { computed } from 'vue'
+import { fetchGetUserInfo } from '@/api/auth'
 import { useMenuStore } from '@/store/modules/menu'
 import { useSettingStore } from '@/store/modules/setting'
+import { useUserStore } from '@/store/modules/user'
 
 export function useCommon() {
   const menuStore = useMenuStore()
@@ -35,6 +37,23 @@ export function useCommon() {
    */
   const refresh = () => {
     settingStore.reload()
+  }
+
+  /** 顶栏和工作台的手动刷新同步权限，切换主题等纯界面重绘无需请求。 */
+  const refreshPage = async () => {
+    const user = useUserStore()
+    if (user.isLogin) {
+      const session = user.refreshToken
+      try {
+        const info = await fetchGetUserInfo()
+        if (!user.isLogin || user.refreshToken !== session) return
+        await user.syncPermissions(info)
+      } catch {
+        // 请求层已提示错误，保留当前页面和上次成功同步的权限。
+        return
+      }
+    }
+    refresh()
   }
 
   /**
@@ -80,6 +99,7 @@ export function useCommon() {
   return {
     homePath,
     refresh,
+    refreshPage,
     scrollTo,
     scrollToTop,
     smoothScrollToTop

@@ -9,7 +9,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统角色_编辑
@@ -22,10 +22,10 @@ import (
 // @Success		200		{object}	r.MyResp{data=EditResp}	"Success"
 // @Failure		500		{object}	r.MyResp					"Failure"
 // @Router			/sys_role/edit [put]
-func Edit(c *fiber.Ctx) error {
+func Edit(c *echo.Context) error {
 	// 请求
 	var rq EditReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	err := validator.Struct(rq)
@@ -44,7 +44,7 @@ func Edit(c *fiber.Ctx) error {
 	args.Remark = rq.Remark
 	args.UpdateBy = loginId
 	var iSysRoleImpl = sysrole.Impl()
-	affect, err := iSysRoleImpl.Edit(c.Context(), &args)
+	affect, err := iSysRoleImpl.Edit(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

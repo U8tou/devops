@@ -1,25 +1,31 @@
 <template>
-  <ElDrawer v-model="visible" title="绑定岗位" size="520px" direction="rtl" @close="handleClose">
-    <div class="user-post-drawer-body">
-      <ElScrollbar class="user-post-drawer-scroll">
-        <ElTree
-          ref="treeRef"
-          :data="postTree"
-          show-checkbox
-          node-key="id"
-          :default-expand-all="isExpandAll"
-          :default-checked-keys="defaultCheckedKeys"
-          :props="defaultProps"
-          check-strictly
-        >
-          <template #default="{ data }">
-            <div style="display: flex; align-items: center">
-              <span>{{ data.name }}</span>
-            </div>
-          </template>
-        </ElTree>
-      </ElScrollbar>
-    </div>
+  <ElDrawer
+    v-model="visible"
+    title="绑定岗位"
+    size="520px"
+    direction="rtl"
+    body-class="flex flex-col"
+    destroy-on-close
+    @close="handleClose"
+  >
+    <ElScrollbar class="min-h-0 flex-1">
+      <ElTree
+        ref="treeRef"
+        :data="postTree"
+        show-checkbox
+        node-key="id"
+        :default-expand-all="isExpandAll"
+        :default-checked-keys="defaultCheckedKeys"
+        :props="defaultProps"
+        check-strictly
+      >
+        <template #default="{ data }">
+          <div style="display: flex; align-items: center">
+            <span>{{ data.name }}</span>
+          </div>
+        </template>
+      </ElTree>
+    </ElScrollbar>
 
     <template #footer>
       <ElButton @click="toggleSelectAll">{{ isSelectAll ? '取消全选' : '全部选择' }}</ElButton>
@@ -211,16 +217,3 @@
     isSelectAll.value = !isSelectAll.value
   }
 </script>
-
-<style scoped lang="scss">
-  .user-post-drawer-body {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-
-  .user-post-drawer-scroll {
-    flex: 1;
-    min-height: 0;
-  }
-</style>

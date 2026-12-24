@@ -1,6 +1,9 @@
 package sysauth
 
 import (
+	"bytes"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"pkg/auth"
@@ -14,7 +17,7 @@ import (
 	sysauth "system/impl/sys_auth"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 const (
@@ -41,11 +44,13 @@ var allowedAvatarExts = map[string]bool{
 // @Success		200		{object}	r.MyResp{data=UploadAvatarResp}	"Success"
 // @Failure		500		{object}	r.MyResp	"Failure"
 // @Router			/sys_auth/avatar [post]
-func UploadAvatar(c *fiber.Ctx) error {
+func UploadAvatar(c *echo.Context) error {
 	loginId, err := constx.GetLoginId(c)
 	if err != nil {
 		return err
 	}
+	req := c.Request()
+	req.Body = http.MaxBytesReader(c.Response(), req.Body, avatarMaxSize+1024)
 
 	file, err := c.FormFile(avatarFormField)
 	if err != nil {
@@ -73,18 +78,44 @@ func UploadAvatar(c *fiber.Ctx) error {
 		return errs.Sys(err)
 	}
 	savePath := filepath.Join(dir, fileName)
-	if err = c.SaveFile(file, savePath); err != nil {
+	src, err := file.Open()
+	if err != nil {
 		return errs.Sys(err)
+	}
+	defer src.Close()
+	header := make([]byte, 512)
+	n, readErr := io.ReadFull(src, header)
+	if readErr != nil && readErr != io.ErrUnexpectedEOF && readErr != io.EOF {
+		return errs.Sys(readErr)
+	}
+	detectedType := http.DetectContentType(header[:n])
+	if !allowedAvatarTypes[detectedType] {
+		return errs.New("浠呮敮鎸?jpg銆乸ng銆乬if銆亀ebp 鏍煎紡鍥剧墖")
+	}
+	body := io.MultiReader(bytes.NewReader(header[:n]), src)
+	dst, err := os.Create(savePath)
+	if err != nil {
+		return errs.Sys(err)
+	}
+	defer dst.Close()
+	written, err := io.Copy(dst, io.LimitReader(body, avatarMaxSize+1))
+	if err != nil {
+		return errs.Sys(err)
+	}
+	if written > avatarMaxSize {
+		_ = dst.Close()
+		_ = os.Remove(savePath)
+		return errs.New("鍥剧墖澶у皬涓嶈兘瓒呰繃 5MB")
 	}
 
 	// 存库使用相对路径，便于前端拼接 baseUrl
 	avatarPath := "avatar/" + fileName
 	sysAuthImpl := sysauth.Impl()
-	if err = sysAuthImpl.UpdateAvatar(c.Context(), datacv.IntToStr(loginId), avatarPath); err != nil {
+	if err = sysAuthImpl.UpdateAvatar(c.Request().Context(), datacv.IntToStr(loginId), avatarPath); err != nil {
 		return err
 	}
 	// 同步更新 session，供 IM 聊天室等使用
-	_ = auth.SetSess(c.Context(), datacv.IntToStr(loginId), map[string]any{"avatar": avatarPath})
+	_ = auth.SetSess(c.Request().Context(), datacv.IntToStr(loginId), map[string]any{"avatar": avatarPath})
 
 	return r.Resp(c, UploadAvatarResp{Avatar: conf.FileUrl(avatarPath)})
 }

@@ -103,6 +103,8 @@ export interface FastEnterBaseItem {
 
 // 快速入口应用项
 export interface FastEnterApplication extends FastEnterBaseItem {
+  /** 直接打开面板的操作 */
+  action?: 'open-changelog'
   /** 应用描述 */
   description: string
   /** 图标代码 */

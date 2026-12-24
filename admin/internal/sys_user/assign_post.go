@@ -7,7 +7,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统用户_分配岗位
@@ -20,16 +20,16 @@ import (
 // @Success		200		{object}	r.MyResp{data=AssignPostResp}	"Success"
 // @Failure		500		{object}	r.MyResp							"Failure"
 // @Router			/sys_user/assign_post [post]
-func AssignPost(c *fiber.Ctx) error {
+func AssignPost(c *echo.Context) error {
 	var rq AssignPostReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
 		return err
 	}
 	iSysUserImpl := sysuser.Impl()
-	affect, err := iSysUserImpl.AssignPost(c.Context(), datacv.StrToInt(rq.UserId), datacv.StrSliceToInt64Slice(rq.PostIds))
+	affect, err := iSysUserImpl.AssignPost(c.Request().Context(), datacv.StrToInt(rq.UserId), datacv.StrSliceToInt64Slice(rq.PostIds))
 	if err != nil {
 		return err
 	}

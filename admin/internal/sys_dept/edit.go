@@ -8,7 +8,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统部门表_编辑
@@ -21,10 +21,10 @@ import (
 // @Success		200		{object}	r.MyResp{data=EditResp}	"Success"
 // @Failure		500		{object}	r.MyResp					"Failure"
 // @Router			/sys_dept/edit [put]
-func Edit(c *fiber.Ctx) error {
+func Edit(c *echo.Context) error {
 	// 请求
 	var rq EditReq
-	err := c.BodyParser(&rq)
+	err := c.Bind(&rq)
 	if err != nil {
 		return err
 	}
@@ -44,7 +44,7 @@ func Edit(c *fiber.Ctx) error {
 	args.Sort = rq.Sort
 	args.Status = rq.Status
 	var iSysDeptImpl = sysdept.Impl()
-	affect, err := iSysDeptImpl.Edit(c.Context(), &args)
+	affect, err := iSysDeptImpl.Edit(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

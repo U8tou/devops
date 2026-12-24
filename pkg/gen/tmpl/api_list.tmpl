@@ -7,7 +7,7 @@ import (
     "pkg/tools/datacv"
 
 	"pkg/validator"
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		{{.StructDoc}}_分页
@@ -20,10 +20,10 @@ import (
 // @Success		200		{object}	resp.MyResp{data=ListResp}	"Success"
 // @Failure		500		{object}	resp.MyResp					"Failure"
 // @Router			/{{.ModulePath}}/list [get]
-func List(c *fiber.Ctx) error {
+func List(c *echo.Context) error {
 	// 请求
 	var rq ListReq
-	if err := c.QueryParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	err := validator.Struct(rq)
@@ -44,7 +44,7 @@ func List(c *fiber.Ctx) error {
 {{- end}}
 {{- end}}
 	var i{{.StructName}}Impl = {{toAllLower .StructName}}.Impl()
-	total, rows, err := i{{.StructName}}Impl.List(c.Context(), &args)
+	total, rows, err := i{{.StructName}}Impl.List(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

@@ -5,7 +5,7 @@ import (
 	"pkg/tools/datacv"
 	sysrole "system/impl/sys_role"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		系统角色_全量
@@ -16,10 +16,10 @@ import (
 // @Success		200	{object}	r.MyResp{data=[]ListBody}	"Success"
 // @Failure		500	{object}	r.MyResp						"Failure"
 // @Router			/sys_role/all [get]
-func All(c *fiber.Ctx) error {
+func All(c *echo.Context) error {
 	// 处理
 	var iSysRoleImpl = sysrole.Impl()
-	rows, err := iSysRoleImpl.All(c.Context())
+	rows, err := iSysRoleImpl.All(c.Request().Context())
 	if err != nil {
 		return err
 	}

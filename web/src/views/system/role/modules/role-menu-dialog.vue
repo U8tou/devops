@@ -1,51 +1,55 @@
 <template>
-  <ElDrawer v-model="visible" title="操作权限" size="520px" direction="rtl" @close="handleClose">
-    <div class="role-menu-drawer-body">
-      <ElScrollbar class="role-menu-drawer-scroll">
-        <ElEmpty
-          v-if="backendMenus.length === 0"
-          :description="loading ? '加载中...' : '暂无菜单数据'"
-        />
-        <ElTree
-          v-else
-          ref="treeRef"
-          class="role-menu-tree"
-          :data="backendMenus"
-          show-checkbox
-          node-key="id"
-          :indent="24"
-          :default-expand-all="isExpandAll"
-          :default-checked-keys="roleMenuIds"
-          :props="defaultProps"
-          :check-strictly="menuLinkage === 2"
-          @check="handleTreeCheck"
-        >
-          <template #default="{ data }">
-            <!-- 普通菜单节点 -->
-            <span v-if="data.types !== 2">{{ menuNodeLabel(data) }}</span>
-            <!-- 操作按钮节点：单独包一层，方便控制 hover 背景范围 -->
-            <span v-else class="role-menu-permission-label">
-              {{ menuNodeLabel(data) }}
-            </span>
-          </template>
-        </ElTree>
-      </ElScrollbar>
+  <ElDrawer
+    v-model="visible"
+    title="操作权限"
+    size="520px"
+    direction="rtl"
+    body-class="flex flex-col"
+    destroy-on-close
+    @close="handleClose"
+  >
+    <ElScrollbar class="min-h-0 flex-1">
+      <ElEmpty
+        v-if="backendMenus.length === 0"
+        :description="loading ? '加载中...' : '暂无菜单数据'"
+      />
+      <ElTree
+        v-else
+        ref="treeRef"
+        class="role-menu-tree"
+        :data="backendMenus"
+        show-checkbox
+        node-key="id"
+        :indent="24"
+        :default-expand-all="isExpandAll"
+        :default-checked-keys="roleMenuIds"
+        :props="defaultProps"
+        :check-strictly="menuLinkage === 2"
+        @check="handleTreeCheck"
+      >
+        <template #default="{ data }">
+          <!-- 普通菜单节点 -->
+          <span v-if="data.types !== 2">{{ menuNodeLabel(data) }}</span>
+          <!-- 操作按钮节点：单独包一层，方便控制 hover 背景范围 -->
+          <span v-else class="role-menu-permission-label">
+            {{ menuNodeLabel(data) }}
+          </span>
+        </template>
+      </ElTree>
+    </ElScrollbar>
 
-      <!-- 父子联动配置 -->
-      <div class="role-menu-linkage-row">
-        <span class="linkage-label">父子节点联动：</span>
-        <ElRadioGroup v-model="menuLinkage" size="small">
-          <ElRadio :label="1">联动</ElRadio>
-          <ElRadio :label="2">不联动</ElRadio>
-        </ElRadioGroup>
-      </div>
+    <!-- 父子联动配置 -->
+    <div class="flex flex-wrap shrink-0 items-center justify-end gap-2 py-3">
+      <span>父子节点联动：</span>
+      <ElRadioGroup v-model="menuLinkage" size="small">
+        <ElRadio :label="1">联动</ElRadio>
+        <ElRadio :label="2">不联动</ElRadio>
+      </ElRadioGroup>
     </div>
 
     <template #footer>
       <ElButton @click="toggleExpandAll">{{ isExpandAll ? '全部收起' : '全部展开' }}</ElButton>
-      <ElButton @click="toggleSelectAll" style="margin-left: 8px">{{
-        isSelectAll ? '取消全选' : '全部选择'
-      }}</ElButton>
+      <ElButton @click="toggleSelectAll">{{ isSelectAll ? '取消全选' : '全部选择' }}</ElButton>
       <ElButton type="primary" @click="savePermission">保存</ElButton>
     </template>
   </ElDrawer>
@@ -329,29 +333,6 @@
 </script>
 
 <style scoped lang="scss">
-  /* 抽屉内容整体占满高度，树区域自适应剩余空间 */
-  .role-menu-drawer-body {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-
-  .role-menu-drawer-scroll {
-    flex: 1;
-    min-height: 0;
-  }
-
-  .role-menu-linkage-row {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding-top: 8px;
-  }
-
-  .linkage-label {
-    margin-right: 8px;
-  }
-
   /* 操作权限树：按钮权限横向排列，每个按钮浅色背景 */
   .role-menu-tree {
     :deep(.el-tree-node__content) {

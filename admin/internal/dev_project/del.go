@@ -8,7 +8,7 @@ import (
 
 	"pkg/validator"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 type DelReq struct {
@@ -19,9 +19,9 @@ type DelResp struct {
 	Affect string `json:"affect"`
 }
 
-func Del(c *fiber.Ctx) error {
+func Del(c *echo.Context) error {
 	var rq DelReq
-	if err := c.BodyParser(&rq); err != nil {
+	if err := c.Bind(&rq); err != nil {
 		return err
 	}
 	if err := validator.Struct(rq); err != nil {
@@ -34,7 +34,7 @@ func Del(c *fiber.Ctx) error {
 	impl := devimpl.Impl()
 	if !isRoot {
 		for _, idStr := range rq.Ids {
-			row, gerr := impl.Get(c.Context(), idStr)
+			row, gerr := impl.Get(c.Request().Context(), idStr)
 			if gerr != nil {
 				return gerr
 			}
@@ -47,7 +47,7 @@ func Del(c *fiber.Ctx) error {
 		}
 	}
 	ids := datacv.StrSliceToInt64Slice(rq.Ids)
-	affect, err := impl.Del(c.Context(), ids)
+	affect, err := impl.Del(c.Request().Context(), ids)
 	if err != nil {
 		return err
 	}

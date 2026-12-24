@@ -217,7 +217,7 @@
   const projectId = computed(() => String(route.params.id ?? ''))
 
   const isMindDirty = computed(() => {
-    mindDataRevision.value
+    void mindDataRevision.value
     const mm = mindMap.value
     if (!mm || !canEdit.value) return false
     const snap = persistedMindJsonSnapshot.value

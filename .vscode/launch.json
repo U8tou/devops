@@ -46,6 +46,14 @@
                 "-c", "setting-prod.yaml"
             ],
             "console": "integratedTerminal"
+        },
+        // 更新 Swagger 文档
+        {
+            "name": "Update Swagger",
+            "type": "node-terminal",
+            "request": "launch",
+            "command": "swag init -g cmd/main.go -o docs --parseDependency --parseInternal; exit",
+            "cwd": "${workspaceFolder}/admin"
         }
     ]
 }

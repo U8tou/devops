@@ -13,7 +13,7 @@ export const exceptionRoutes: AppRouteRecord = {
   children: [
     {
       path: '403',
-      name: 'Exception403',
+      name: 'LayoutException403',
       component: '/exception/403',
       meta: {
         title: 'menus.exception.forbidden',
@@ -25,7 +25,7 @@ export const exceptionRoutes: AppRouteRecord = {
     },
     {
       path: '404',
-      name: 'Exception404',
+      name: 'LayoutException404',
       component: '/exception/404',
       meta: {
         title: 'menus.exception.notFound',
@@ -37,7 +37,7 @@ export const exceptionRoutes: AppRouteRecord = {
     },
     {
       path: '500',
-      name: 'Exception500',
+      name: 'LayoutException500',
       component: '/exception/500',
       meta: {
         title: 'menus.exception.serverError',

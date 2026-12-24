@@ -6,111 +6,95 @@
     size="400px"
     direction="rtl"
     class="art-notification-drawer"
-    :with-header="false"
+    :title="$t('notice.title')"
+    body-class="flex flex-col"
+    append-to-body
   >
-    <div class="flex flex-col h-full">
-      <div class="flex-cb shrink-0 pb-2">
-        <span class="text-base font-medium text-g-800 dark:text-g-200">
-          {{ $t('notice.title') }}
-        </span>
-        <div class="flex items-center gap-2">
-          <ElButton type="primary" link size="small" @click="handleClearCurrentTab">
-            {{ $t('notice.btnClear') }}
-          </ElButton>
-          <ElButton type="primary" link size="small" @click="handleMarkAllRead">
-            {{ $t('notice.btnRead') }}
-          </ElButton>
-          <ElIcon class="c-p text-lg" @click="drawerVisible = false">
-            <Close />
-          </ElIcon>
-        </div>
-      </div>
-      <ul class="flex items-end gap-4 border-b border-g-200 dark:border-g-700 shrink-0">
+    <ul class="flex items-end gap-4 border-b border-g-300 shrink-0">
+      <li
+        v-for="(item, index) in barList"
+        :key="index"
+        class="pb-2 text-sm text-g-700 c-p select-none border-b-2 border-transparent"
+        :class="{ 'bar-active': drawerTabIndex === index }"
+        @click="drawerTabIndex = index"
+      >
+        {{ item.name }} ({{ item.num }})
+      </li>
+    </ul>
+    <div class="flex-1 overflow-y-auto pt-2 pb-3 min-h-0 [&::-webkit-scrollbar]:w-1">
+      <!-- 通知列表 -->
+      <ul v-show="drawerTabIndex === 0" class="space-y-0">
         <li
-          v-for="(item, index) in barList"
-          :key="index"
-          class="text-[13px] text-g-700 dark:text-g-300 c-p select-none border-b-2 border-transparent"
-          :class="{ 'bar-active': drawerTabIndex === index }"
-          @click="drawerTabIndex = index"
+          v-for="item in sortedNoticeList"
+          :key="item.id"
+          class="flex items-center gap-3 px-2 py-3 c-p rounded-lg hover:bg-g-200/60"
+          @click="openNoticeDetail(item)"
         >
-          {{ item.name }} ({{ item.num }})
+          <div
+            class="size-9 shrink-0 rounded-lg flex-cc"
+            :class="[getNoticeIconStyle(item.type, item.tag, item.read).iconClass]"
+          >
+            <ArtSvgIcon
+              class="text-lg !bg-transparent"
+              :icon="getNoticeIconStyle(item.type, item.tag, item.read).icon"
+            />
+          </div>
+          <div class="flex-1 min-w-0">
+            <h4 class="text-sm text-g-900 truncate" :class="{ 'opacity-75': item.read }">
+              {{ item.title }}
+            </h4>
+            <p class="mt-0.5 text-xs text-g-500">{{ item.time }}</p>
+          </div>
         </li>
       </ul>
-      <div class="flex-1 overflow-y-auto pt-2 pb-3 min-h-0 [&::-webkit-scrollbar]:w-1">
-        <!-- 通知列表 -->
-        <ul v-show="drawerTabIndex === 0" class="space-y-0">
-          <li
-            v-for="item in sortedNoticeList"
-            :key="item.id"
-            class="flex items-center gap-3 px-2 py-3 c-p rounded-lg hover:bg-g-200/60 dark:hover:bg-g-700/40"
-            @click="openNoticeDetail(item)"
-          >
-            <div
-              class="size-9 shrink-0 rounded-lg flex-cc"
-              :class="[getNoticeIconStyle(item.type, item.tag, item.read).iconClass]"
-            >
-              <ArtSvgIcon
-                class="text-lg !bg-transparent"
-                :icon="getNoticeIconStyle(item.type, item.tag, item.read).icon"
-              />
-            </div>
-            <div class="flex-1 min-w-0">
-              <h4
-                class="text-sm text-g-900 dark:text-g-100 truncate"
-                :class="{ 'opacity-75': item.read }"
-              >
-                {{ item.title }}
-              </h4>
-              <p class="mt-0.5 text-xs text-g-500">{{ item.time }}</p>
-            </div>
-          </li>
-        </ul>
-        <!-- 消息列表 -->
-        <ul v-show="drawerTabIndex === 1" class="space-y-0">
-          <li
-            v-for="item in sortedMsgList"
-            :key="item.id"
-            class="flex items-center gap-3 px-2 py-3 c-p rounded-lg hover:bg-g-200/60 dark:hover:bg-g-700/40"
-            @click="openMessageDetail(item)"
-          >
-            <div
-              class="size-9 shrink-0 rounded-lg flex-cc"
-              :class="[getMessageIconStyle(item.read).iconClass]"
-            >
-              <ArtSvgIcon
-                class="text-lg !bg-transparent"
-                :icon="getMessageIconStyle(item.read).icon"
-              />
-            </div>
-            <div class="flex-1 min-w-0">
-              <h4
-                class="text-sm text-g-900 dark:text-g-100 truncate"
-                :class="{ 'opacity-75': item.read }"
-              >
-                {{ item.title }}
-              </h4>
-              <p class="mt-0.5 text-xs text-g-500">{{ item.time }}</p>
-            </div>
-          </li>
-        </ul>
-        <!-- 空状态 -->
-        <div
-          v-show="
-            (drawerTabIndex === 0 && noticeList.length === 0) ||
-            (drawerTabIndex === 1 && msgList.length === 0)
-          "
-          class="flex flex-col items-center justify-center py-16 text-g-500"
+      <!-- 消息列表 -->
+      <ul v-show="drawerTabIndex === 1" class="space-y-0">
+        <li
+          v-for="item in sortedMsgList"
+          :key="item.id"
+          class="flex items-center gap-3 px-2 py-3 c-p rounded-lg hover:bg-g-200/60"
+          @click="openMessageDetail(item)"
         >
-          <ArtSvgIcon icon="system-uicons:inbox" class="text-5xl" />
-          <p class="mt-3 text-xs">{{ $t('notice.text[0]') }}{{ barList[drawerTabIndex]?.name }}</p>
-        </div>
+          <div
+            class="size-9 shrink-0 rounded-lg flex-cc"
+            :class="[getMessageIconStyle(item.read).iconClass]"
+          >
+            <ArtSvgIcon
+              class="text-lg !bg-transparent"
+              :icon="getMessageIconStyle(item.read).icon"
+            />
+          </div>
+          <div class="flex-1 min-w-0">
+            <h4 class="text-sm text-g-900 truncate" :class="{ 'opacity-75': item.read }">
+              {{ item.title }}
+            </h4>
+            <p class="mt-0.5 text-xs text-g-500">{{ item.time }}</p>
+          </div>
+        </li>
+      </ul>
+      <!-- 空状态 -->
+      <div
+        v-show="!currentList.length"
+        class="flex flex-col items-center justify-center py-16 text-g-500"
+      >
+        <ArtSvgIcon icon="system-uicons:inbox" class="text-5xl" />
+        <p class="mt-3 text-xs">{{ $t('notice.text[0]') }}{{ barList[drawerTabIndex]?.name }}</p>
       </div>
     </div>
+    <template #footer>
+      <ElButton type="danger" plain :disabled="!currentList.length" @click="handleClearCurrentTab">
+        {{ $t('notice.btnClear') }}
+      </ElButton>
+      <ElButton type="primary" :disabled="!barList[drawerTabIndex].num" @click="handleMarkAllRead">
+        {{ $t('notice.btnRead') }}
+      </ElButton>
+    </template>
   </ElDrawer>
 
   <!-- 通知详情弹窗 -->
   <ElDialog
     v-model="noticeDetailVisible"
+    append-to-body
     :title="$t('notice.noticeDetail')"
     width="480px"
     destroy-on-close
@@ -119,14 +103,12 @@
   >
     <template v-if="currentNotice">
       <div
-        class="rounded-xl border border-g-200 dark:border-g-700 bg-g-50 dark:bg-g-800/40 px-5 py-4 min-h-[80px] text-[15px] text-g-800 dark:text-g-200 leading-[1.7] whitespace-pre-wrap break-words"
+        class="rounded-xl border border-g-300 bg-g-100 px-5 py-4 min-h-[80px] text-[15px] text-g-800 leading-[1.7] whitespace-pre-wrap break-words"
       >
         {{ currentNotice.title }}
       </div>
       <div class="mt-4 flex justify-between items-center">
-        <span
-          class="inline-flex items-center rounded-md bg-g-100 dark:bg-g-700/60 px-2.5 py-1 text-xs text-g-600 dark:text-g-400"
-        >
+        <span class="inline-flex items-center rounded-md bg-g-200 px-2.5 py-1 text-xs text-g-700">
           {{ $t('notice.messageTime') }}: {{ currentNotice.time }}
         </span>
         <ElButton type="danger" link size="small" @click="handleDeleteNotice">
@@ -139,6 +121,7 @@
   <!-- 消息详情弹窗 -->
   <ElDialog
     v-model="messageDetailVisible"
+    append-to-body
     :title="$t('notice.messageDetail')"
     width="480px"
     destroy-on-close
@@ -147,14 +130,12 @@
   >
     <template v-if="currentMessage">
       <div
-        class="rounded-xl border border-g-200 dark:border-g-700 bg-g-50 dark:bg-g-800/40 px-5 py-4 min-h-[80px] text-[15px] text-g-800 dark:text-g-200 leading-[1.7] whitespace-pre-wrap break-words"
+        class="rounded-xl border border-g-300 bg-g-100 px-5 py-4 min-h-[80px] text-[15px] text-g-800 leading-[1.7] whitespace-pre-wrap break-words"
       >
         {{ currentMessage.title }}
       </div>
       <div class="mt-4 flex justify-between items-center">
-        <span
-          class="inline-flex items-center rounded-md bg-g-100 dark:bg-g-700/60 px-2.5 py-1 text-xs text-g-600 dark:text-g-400"
-        >
+        <span class="inline-flex items-center rounded-md bg-g-200 px-2.5 py-1 text-xs text-g-700">
           {{ $t('notice.messageTime') }}: {{ currentMessage.time }}
         </span>
         <ElButton type="danger" link size="small" @click="handleDeleteMessage">
@@ -170,7 +151,6 @@
   import { storeToRefs } from 'pinia'
   import { useI18n } from 'vue-i18n'
   import { ElMessageBox } from 'element-plus'
-  import { Close } from '@element-plus/icons-vue'
   import { useNotificationStore } from '@/store/modules/notification'
   import type { MessageItem, NoticeItem } from '@/utils/storage/notification-storage'
 
@@ -200,6 +180,9 @@
   const currentMessage = ref<MessageItem | null>(null)
   const drawerVisible = ref(false)
   const drawerTabIndex = ref(0)
+  const currentList = computed(() =>
+    drawerTabIndex.value === 0 ? noticeList.value : msgList.value
+  )
 
   // 标签栏数据（括号内展示未读数量）
   const barList = computed(() => [
@@ -266,7 +249,7 @@
 
   /** 清空当前选中 tab 的消息 */
   const handleClearCurrentTab = async () => {
-    const list = drawerTabIndex.value === 0 ? noticeList.value : msgList.value
+    const list = currentList.value
     if (list.length === 0) return
     const hasUnread = list.some((item) => !item.read)
     if (hasUnread) {
@@ -388,17 +371,6 @@
     .el-dialog__body {
       padding-top: 0 !important;
       padding-bottom: 20px;
-    }
-  }
-
-  /* 抽屉：紧凑布局，压缩空白 */
-  .art-notification-drawer.el-drawer {
-    .el-drawer__body {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      padding: 0 20px;
-      overflow: hidden;
     }
   }
 </style>

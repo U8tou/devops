@@ -6,7 +6,7 @@ import (
 	syspost "system/impl/sys_post"
 	"system/model"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/labstack/echo/v5"
 )
 
 // @Summary		岗位_全部
@@ -17,10 +17,10 @@ import (
 // @Produce		json
 // @Success		200	{object}	r.MyResp{data=ListResp}
 // @Router			/sys_post/all [get]
-func All(c *fiber.Ctx) error {
+func All(c *echo.Context) error {
 	var args model.SysPostDto
 	impl := syspost.Impl()
-	_, rows, err := impl.List(c.Context(), &args)
+	_, rows, err := impl.List(c.Request().Context(), &args)
 	if err != nil {
 		return err
 	}

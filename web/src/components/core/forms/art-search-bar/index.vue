@@ -242,10 +242,21 @@
   const rootProps = ['label', 'labelWidth', 'key', 'type', 'hidden', 'span', 'slots']
 
   const getProps = (item: SearchFormItem) => {
-    if (item.props) return item.props
-    const props = { ...item }
-    rootProps.forEach((key) => delete (props as Record<string, any>)[key])
-    return props
+    const fieldProps: Record<string, any> = { ...(item.props ?? item) }
+    if (!item.props) {
+      rootProps.forEach((key) => delete fieldProps[key])
+    }
+
+    // 输入框优先使用页面自定义提示，未配置时根据字段名称生成。
+    if (!item.render && (!item.type || item.type === 'input')) {
+      const label = typeof item.label === 'string' ? item.label.trim() : ''
+      fieldProps.placeholder ??=
+        item.placeholder ??
+        (label
+          ? t('table.searchBar.searchInputWithLabel', { label })
+          : t('table.searchBar.searchInputPlaceholder'))
+    }
+    return fieldProps
   }
 
   // 获取插槽

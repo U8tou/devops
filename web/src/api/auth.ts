@@ -12,6 +12,13 @@ export function fetchLogin(params: Api.Auth.LoginParams) {
   })
 }
 
+export function fetchLoginCaptcha() {
+  return request.get<Api.Auth.LoginCaptchaResponse>({
+    url: '/api/sys_auth/captcha',
+    showErrorMessage: false
+  })
+}
+
 /**
  * 用户注册（对应 /sys_auth/register，公开接口）
  */
@@ -20,6 +27,21 @@ export function fetchRegister(data: Api.Auth.RegisterParams) {
     url: '/api/sys_auth/register',
     data
   })
+}
+
+export function fetchVerification() {
+  return request.get<Api.Auth.Verification>({
+    url: '/api/sys_auth/verification',
+    showErrorMessage: false
+  })
+}
+
+export function fetchSendCode(data: Api.Auth.SendCodeParams) {
+  return request.post<Api.Auth.SendCodeResponse>({ url: '/api/sys_auth/send_code', data })
+}
+
+export function fetchResetPassword(data: Api.Auth.ResetPasswordParams) {
+  return request.post<void>({ url: '/api/sys_auth/reset_password', data })
 }
 
 /**
@@ -35,10 +57,10 @@ export function fetchGetUserInfo() {
 /**
  * 使用 RefreshToken 换取新的 AccessToken（对应 /sys_auth/refresh_token）
  * @param data 刷新令牌（对应 sysauth.RefreshTokenReq）
- * @returns 新的 token 和 refreshToken（对应 sysauth.LoginResp）
+ * @returns 新的令牌和当前权限
  */
 export function fetchRefreshToken(data: Api.Auth.RefreshTokenReq) {
-  return request.post<Api.Auth.LoginResponse>({
+  return request.post<Api.Auth.RefreshTokenResponse>({
     url: '/api/sys_auth/refresh_token',
     data
   })

@@ -23,6 +23,18 @@
  */
 
 import { AppRouteRecord } from '@/types'
+import type { Router } from 'vue-router'
+
+/** 直接登录进入工作台，从受保护页面发起登录时返回原页面。 */
+export function navigateAfterLogin(router: Router) {
+  const { path, query } = router.currentRoute.value
+  const workbench = '/dashboard/console'
+
+  // 首页按钮直接打开抽屉，保留首页历史。带登录参数的地址则替换掉，避免后退时再次打开抽屉。
+  if (path === '/' && query.login !== '1') return router.push(workbench)
+  const redirect = query.redirect
+  return router.replace(typeof redirect === 'string' && redirect ? redirect : workbench)
+}
 
 // 检查是否为 iframe 路由
 export function isIframe(url: string): boolean {

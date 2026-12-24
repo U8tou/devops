@@ -1,7 +1,7 @@
-<!-- 登录、注册、忘记密码左侧背景 -->
+<!-- 首页和认证页面的介绍区 -->
 <template>
-  <div class="login-left-view">
-    <div class="logo">
+  <div class="login-left-view" :class="`login-left-view--${props.variant}`">
+    <div v-if="props.showLogo" class="logo">
       <ArtLogo class="icon" size="46" />
       <h1 class="title">{{ AppConfig.systemInfo.name }}</h1>
     </div>
@@ -75,10 +75,16 @@
   import loginIcon from '@imgs/svg/login_icon.svg'
   import { themeAnimation } from '@/utils/ui/animation'
 
-  // 定义 props
-  defineProps<{
-    hideContent?: boolean // 是否隐藏内容，只显示 logo
-  }>()
+  const props = withDefaults(
+    defineProps<{
+      showLogo?: boolean
+      variant?: 'auth' | 'home'
+    }>(),
+    {
+      showLogo: true,
+      variant: 'auth'
+    }
+  )
 </script>
 
 <style lang="scss" scoped>
@@ -596,6 +602,101 @@
 
       &::after {
         background: linear-gradient(90deg, $primary-light-8, transparent);
+      }
+    }
+  }
+
+  .login-left-view--home {
+    width: 100%;
+    min-height: inherit;
+    padding: 0;
+
+    .logo {
+      display: none;
+    }
+
+    .left-img {
+      inset: 4% 5% 6% auto;
+      width: min(55%, 760px);
+      height: 88%;
+      margin: 0;
+    }
+
+    .text-wrap {
+      bottom: clamp(120px, 17vh, 175px);
+      left: clamp(32px, 9vw, 150px);
+      width: min(43%, 560px);
+      text-align: left;
+
+      h1 {
+        font-size: clamp(30px, 3.4vw, 48px);
+        font-weight: 600;
+        line-height: 1.2;
+      }
+
+      p {
+        max-width: 520px;
+        margin-top: 18px;
+        font-size: clamp(15px, 1.4vw, 18px);
+        line-height: 1.8;
+      }
+    }
+  }
+
+  @media only screen and (width <= 1180px) {
+    .login-left-view--home {
+      width: 100%;
+      height: 100%;
+      min-height: inherit;
+      padding: 0;
+      background: transparent;
+
+      .logo {
+        display: none;
+      }
+
+      .left-img {
+        inset: 4% 0 20%;
+        display: block;
+        width: min(76%, 620px);
+        height: 68%;
+        margin: auto;
+      }
+
+      .text-wrap {
+        right: 24px;
+        bottom: 100px;
+        left: 24px;
+        display: block;
+        width: auto;
+        text-align: center;
+
+        h1 {
+          font-size: clamp(26px, 5vw, 38px);
+        }
+
+        p {
+          margin: 12px auto 0;
+          font-size: 15px;
+        }
+      }
+
+      .geometric-decorations {
+        display: block;
+      }
+    }
+  }
+
+  @media only screen and (width <= 640px) {
+    .login-left-view--home {
+      .left-img {
+        inset: 4% 0 24%;
+        width: 92%;
+        height: 62%;
+      }
+
+      .text-wrap {
+        bottom: 92px;
       }
     }
   }

@@ -98,7 +98,7 @@ function showSseNotification(message: SseMessage): void {
     'div',
     {
       class:
-        'flex-1 min-w-0 pt-0.5 text-sm text-g-800 dark:text-g-200 leading-relaxed whitespace-pre-wrap break-words'
+        'flex-1 min-w-0 pt-0.5 text-sm text-g-800 leading-relaxed whitespace-pre-wrap break-words'
     },
     message.msg
   )
