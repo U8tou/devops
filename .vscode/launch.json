@@ -1,6 +1,6 @@
 {
     "configurations": [
-        // 运行开发环境
+        // 运行server dev环境
         {
             "name": "Run Dev",
             "type": "go",
@@ -17,35 +17,13 @@
             ],
             // "console": "integratedTerminal"
         },
-        // 运行测试环境
+        // 运行web dev环境
         {
-            "name": "Run Uat",
-            "type": "go",
+            "name": "Npm Dev",
+            "type": "node-terminal",
             "request": "launch",
-            "mode": "debug",
-            // 执行目标文件
-            // "program": "${fileDirname}",
-            "program": "${workspaceFolder}/admin/cmd",
-            // 设置启动参数 dev、uat、prod
-            "args": [
-                "-c", "setting-uat.yaml"
-            ],
-            "console": "integratedTerminal"
-        },
-        // 运行生产环境
-        {
-            "name": "Run Prod",
-            "type": "go",
-            "request": "launch",
-            "mode": "debug",
-            // 执行目标文件
-            // "program": "${fileDirname}",
-            "program": "${workspaceFolder}/admin/cmd",
-            // 设置启动参数 dev、uat、prod
-            "args": [
-                "-c", "setting-prod.yaml"
-            ],
-            "console": "integratedTerminal"
+            "command": "pnpm run dev",
+            "cwd": "${workspaceFolder}/web",
         },
         // 更新 Swagger 文档
         {
